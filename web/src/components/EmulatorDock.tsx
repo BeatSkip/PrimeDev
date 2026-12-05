@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Cpu, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cx } from '@/lib/format';
+
+const DEFAULT_WIDTH = 400;
+const MIN_WIDTH = 320;
+const MAX_WIDTH = 620;
+const WIDTH_KEY = 'primedev:emulator-width';
+
+function clamp(value: number) {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+}
+
+function storedWidth() {
+  if (typeof window === 'undefined') return DEFAULT_WIDTH;
+  const value = Number(window.localStorage.getItem(WIDTH_KEY));
+  return Number.isFinite(value) && value > 0 ? clamp(value) : DEFAULT_WIDTH;
+}
+
+export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [width, setWidth] = useState(storedWidth);
+  const widthRef = useRef(width);
+  const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  const emulatorSrc = import.meta.env.VITE_EMULATOR_URL as string | undefined;
+
+  useEffect(() => () => document.body.classList.remove('is-resizing-emulator'), []);
+
+  if (!open) return null;
+
+  const finishDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    document.body.classList.remove('is-resizing-emulator');
+    window.localStorage.setItem(WIDTH_KEY, String(widthRef.current));
+  };
+
+  const onResizeKey = (event: ReactKeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const step = event.shiftKey ? 40 : 16;
+    setWidth((current) => {
+      const next = clamp(current + (event.key === 'ArrowLeft' ? step : -step));
+      widthRef.current = next;
+      window.localStorage.setItem(WIDTH_KEY, String(next));
+      return next;
+    });
+  };
+
+  return (
+    <>
+      <button className="emulator-scrim" aria-label="Dismiss emulator" onClick={onClose} />
+
+      <aside className="emulator-dock" style={{ width }} aria-label="HP Prime G2 emulator">
+        <div
+          className="emulator-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize emulator panel"
+          aria-valuemin={MIN_WIDTH}
+          aria-valuemax={MAX_WIDTH}
+          aria-valuenow={width}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = { startX: event.clientX, startWidth: width };
+            document.body.classList.add('is-resizing-emulator');
+          }}
+          onPointerMove={(event) => {
+            if (!drag.current) return;
+            const next = clamp(drag.current.startWidth + drag.current.startX - event.clientX);
+            widthRef.current = next;
+            setWidth(next);
+          }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onDoubleClick={() => {
+            widthRef.current = DEFAULT_WIDTH;
+            setWidth(DEFAULT_WIDTH);
+            window.localStorage.setItem(WIDTH_KEY, String(DEFAULT_WIDTH));
+          }}
+          onKeyDown={onResizeKey}
+        />
+
+        <header className="emulator-head">
+          <span className={cx('emulator-dot', emulatorSrc ? 'is-ready' : 'is-pending')} />
+          <div className="min-w-0 flex-1">
+            <div className="emulator-title">HP Prime G2</div>
+            <div className="emulator-sub">{emulatorSrc ? 'WASM emulator' : 'Emulator placeholder'}</div>
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close emulator panel">
+            <X size={16} />
+          </Button>
+        </header>
+
+        <div className="emulator-stage">
+          {emulatorSrc ? (
+            <iframe
+              className="emulator-frame"
+              src={emulatorSrc}
+              title="HP Prime G2 emulator"
+              allow="gamepad; fullscreen"
+            />
+          ) : (
+            <div className="emulator-placeholder">
+              <div className="emulator-screen" aria-hidden>
+                <Cpu size={24} />
+                <div className="emulator-screen-title">HP Prime G2</div>
+                <div className="emulator-screen-sub">WASM</div>
+              </div>
+              <div className="emulator-placeholder-kicker">Emulator placeholder</div>
+              <p className="emulator-placeholder-note">
+                The G2 WASM build will render here once it is ready.
+              </p>
+              <span className="emulator-placeholder-tag">Build slot reserved</span>
+            </div>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}

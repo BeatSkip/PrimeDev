@@ -50,6 +50,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['Go to Apps', 'G A'],
   ['Go to Studio', 'G I'],
   ['Go to Files', 'G F'],
+  ['Toggle emulator', 'G E'],
   ['Send active app', 'mod S'],
   ['Close dialog', 'Esc'],
 ];
@@ -59,7 +60,7 @@ const ROADMAP = [
   { status: 'done', title: 'WebHID transport', text: 'Handshake, frame V2, zlib, screenshots, backup and app upload.' },
   { status: 'done', title: 'Studio', text: 'CodeMirror with Python and a hand-written PPL mode, draft tracking, export.' },
   { status: 'next', title: 'Write-back for notes and variables', text: 'The protocol has no verified note/variable write path yet; files and apps are safe today.' },
-  { status: 'next', title: 'WASM emulator', text: 'The snapshot format and editor are ready to drive an in-browser G1/G2 core later.' },
+  { status: 'progress', title: 'WASM emulator', text: 'The right-side G2 dock is wired and reserved; the WASM core is in development.' },
 ];
 
 export function HelpPage() {
@@ -244,8 +245,8 @@ export function HelpPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-medium">{item.title}</span>
-                  <Badge variant={item.status === 'done' ? 'success' : 'outline'} className="font-mono text-[8.5px] uppercase">
-                    {item.status === 'done' ? 'shipped' : 'next'}
+                  <Badge variant={item.status === 'done' ? 'success' : item.status === 'progress' ? 'warning' : 'outline'} className="font-mono text-[8.5px] uppercase">
+                    {item.status === 'done' ? 'shipped' : item.status === 'progress' ? 'in progress' : 'next'}
                   </Badge>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{item.text}</p>

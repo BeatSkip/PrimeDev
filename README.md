@@ -16,7 +16,7 @@ editing:
 
 - WebHID handshake, protocol V2 framing, ACK/resend, zlib decompression
 - App-directory, file-index, program, note and variable parsing
-- App shelf, three-pane Studio, files, variables, notes and protocol console
+- App shelf, two-pane Studio, files, variables, notes and protocol console
 - Local drafts, app export, full backup export
 - Installable/offline shell with GitHub Pages-friendly base paths
 - Synthetic demo calculator so the hosted build is explorable without hardware
@@ -25,9 +25,10 @@ HP Prime **G2** is the tested target. **G1** units are recognised (rev A
 `0x0441`, rev C `0x1541`) but remain experimental; firmware older than build
 10591 is refused because its frame layout differs.
 
-The WASM emulator is deliberately out of scope for this release. The transport
-is isolated behind the `Transport` interface so an in-browser core can be added
-without touching the UI.
+The WASM emulator core is still in development. The UI now has a dedicated
+right-side G2 dock for it: the panel is in place, and a build can be mounted by
+setting `VITE_EMULATOR_URL`. The hardware transport stays isolated behind the
+`Transport` interface.
 
 Use at your own risk. Back up anything important before writing to the device.
 

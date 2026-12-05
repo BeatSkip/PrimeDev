@@ -45,7 +45,7 @@ src/features/ide/ CodeMirror editor with Python and a hand-written PPL mode
 
 The UI never touches the HID device directly: `PrimeSession` owns the link,
 `BackupCollector` turns payloads into a `BackupSnapshot`, and the store exposes
-actions. That boundary is where a WASM emulator can plug in later.
+actions. That boundary is also where a WASM emulator core can plug in.
 
 ## Demo mode
 
@@ -54,6 +54,25 @@ If no calculator is connected and `demoAutoStart` is on, the store boots a
 snapshot with 22 apps, 2 programs, 3 notes, variables, settings and a rendered
 screenshot. Uploads are acknowledged locally, so the complete edit/save flow
 works without hardware.
+
+## Emulator dock
+
+The monitor icon in the top bar opens a right-side HP Prime G2 panel. It is
+resizable on desktop, persists its width in `localStorage`, and becomes a
+full-height overlay on tablets and phones. `G` then `E` toggles it.
+
+Until the WASM core is ready the dock shows a placeholder. To mount a build,
+point `VITE_EMULATOR_URL` at an HTML entry point:
+
+```bash
+VITE_EMULATOR_URL=emulator/index.html npm run build
+```
+
+Place the bundle in `web/public/emulator/` and keep the URL relative to the app
+base (or use an absolute URL). See `.env.example`. The build
+runs in an iframe, so it owns its canvas, input handling and worker/SharedArrayBuffer
+setup. The host only provides the panel, close lifecycle and sizing.
+`src/components/EmulatorDock.tsx` is the integration point.
 
 ## Persistence
 

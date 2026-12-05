@@ -5,12 +5,14 @@ import {
   CircleHelp,
   Download,
   Menu as MenuIcon,
+  Monitor,
   Moon,
   Settings,
   Sun,
 } from 'lucide-react';
 import { MOBILE_NAV_ITEMS, NAV_ITEMS, SECONDARY_NAV_ITEMS } from '@/navigation';
 import { useStore } from '@/store/useStore';
+import { EmulatorDock } from '@/components/EmulatorDock';
 import { useInstallPrompt } from '@/lib/pwa';
 import { connectionLabel, connectionTone } from '@/lib/status';
 import { asset, cx } from '@/lib/format';
@@ -39,6 +41,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const updateSettings = useStore((s) => s.updateSettings);
   const setConnectOpen = useStore((s) => s.setConnectOpen);
   const setInstallOpen = useStore((s) => s.setInstallOpen);
+  const emulatorOpen = useStore((s) => s.emulatorOpen);
+  const setEmulatorOpen = useStore((s) => s.setEmulatorOpen);
   const { canInstall } = useInstallPrompt();
 
   const isIde = location.pathname.startsWith('/ide');
@@ -78,6 +82,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="topnav-actions">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={cx('topnav-icon emulator-toggle', emulatorOpen && 'is-active')}
+                onClick={() => setEmulatorOpen(!emulatorOpen)}
+                aria-label="Calculator emulator"
+                aria-pressed={emulatorOpen}
+              >
+                <Monitor size={15} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Calculator emulator</TooltipContent>
+          </Tooltip>
           <Button
             variant="outline"
             className="conn-pill h-8 rounded-full px-2.5 text-[11px] font-medium"
@@ -112,7 +131,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className={cx('page-scroll', isIde && 'no-scroll')}>{children}</div>
+      <div className="workspace">
+        <div className={cx('page-scroll', isIde && 'no-scroll')}>{children}</div>
+        <EmulatorDock open={emulatorOpen} onClose={() => setEmulatorOpen(false)} />
+      </div>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {MOBILE_NAV_ITEMS.map((item) => {
@@ -150,6 +172,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </NavLink>
               );
             })}
+            <button
+              className="more-link"
+              onClick={() => { setMoreOpen(false); setEmulatorOpen(true); }}
+            >
+              <Monitor size={15} />
+              Calculator emulator
+            </button>
             <div className="my-2 h-px bg-border" />
             <button className="more-link" onClick={toggleTheme}>
               {resolvedTheme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}

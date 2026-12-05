@@ -49,6 +49,19 @@ Two panes: a file list and a CodeMirror editor.
 The old three-pane inspector was removed. File size, line count and protocol
 detail were reference material, not actions, and they crowded the editor.
 
+## Emulator dock
+
+The monitor button in the top bar opens the HP Prime G2 panel on the right:
+
+- Desktop: a 320–620 px dock beside the page, resizable by its left edge.
+  Double-click or arrow keys reset/adjust the width; the width is remembered.
+- Tablet: a right-side overlay with a dismiss scrim.
+- Phone: full height below the top bar.
+- The core is still in development, so the stage currently renders a clearly
+  labelled placeholder rather than a fake calculator.
+- `VITE_EMULATOR_URL` mounts an external WASM build in the same panel. The host
+  only owns layout and lifecycle; the emulator owns its canvas and input.
+
 ## Files
 
 A plain index with two tabs (device files, app files), search and a type filter.

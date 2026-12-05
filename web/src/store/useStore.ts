@@ -51,6 +51,7 @@ export interface StoreState {
   noteDrafts: Record<string, string>;
   connectOpen: boolean;
   installOpen: boolean;
+  emulatorOpen: boolean;
 
   updateSettings: (patch: Partial<Settings>) => void;
   connectHid: () => Promise<void>;
@@ -67,6 +68,7 @@ export interface StoreState {
   setNoteDraft: (name: string, text: string) => void;
   setConnectOpen: (open: boolean) => void;
   setInstallOpen: (open: boolean) => void;
+  setEmulatorOpen: (open: boolean) => void;
   addLog: (entry: Omit<LogEntry, 'id' | 'at'>) => void;
   clearLogs: () => void;
   addToast: (tone: 'info' | 'success' | 'warning' | 'danger', title: string, message?: string) => void;
@@ -210,6 +212,7 @@ export const useStore = create<StoreState>()(
         noteDrafts: {},
         connectOpen: false,
         installOpen: false,
+        emulatorOpen: false,
 
         updateSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
 
@@ -364,6 +367,7 @@ export const useStore = create<StoreState>()(
 
         setConnectOpen: (open) => set({ connectOpen: open }),
         setInstallOpen: (open) => set({ installOpen: open }),
+        setEmulatorOpen: (open) => set({ emulatorOpen: open }),
 
         addLog: log,
         clearLogs: () => set({ logs: [] }),

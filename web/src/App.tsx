@@ -88,6 +88,8 @@ function RouteEffects() {
 
 function GlobalShortcuts() {
   const navigate = useNavigate();
+  const emulatorOpen = useStore((state) => state.emulatorOpen);
+  const setEmulatorOpen = useStore((state) => state.setEmulatorOpen);
 
   useEffect(() => {
     let armed = false;
@@ -111,6 +113,12 @@ function GlobalShortcuts() {
         return;
       }
       if (!armed) return;
+      if (event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        setEmulatorOpen(!emulatorOpen);
+        armed = false;
+        return;
+      }
       const routes: Record<string, string> = { a: '/apps', i: '/ide', f: '/files', n: '/notes', c: '/console', v: '/vars' };
       const to = routes[event.key.toLowerCase()];
       armed = false;
@@ -124,7 +132,7 @@ function GlobalShortcuts() {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [navigate]);
+  }, [navigate, emulatorOpen, setEmulatorOpen]);
 
   return null;
 }
