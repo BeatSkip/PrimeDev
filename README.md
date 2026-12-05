@@ -63,10 +63,10 @@ a server rewrite.
 web/src/
   lib/hp/        protocol: bytes, CRC, frames, session, collector, app directory, transports
   store/         Zustand store: connection, snapshot, drafts, settings, console
-  components/    app shell, device panel, dialogs, shared layout pieces
+  components/    top bar, shell, dialogs and shared layout pieces
   components/ui/ shadcn/ui primitives (Tailwind v4 tokens)
   features/ide/  CodeMirror editor + PPL language mode
-  pages/         Overview, Applications, Studio, Files, Variables, Notes, Console, Settings, Help
+  pages/         Apps, Studio, Files, Variables, Notes, Console, Settings, Help
   styles/        design tokens + layout layer, imported after Tailwind
 ```
 

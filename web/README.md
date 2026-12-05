@@ -58,8 +58,7 @@ works without hardware.
 ## Persistence
 
 Backups, drafts and settings live in this browser only. No telemetry, no upload
-endpoint. Settings → Reset local data clears `primedev:v2` and the sidebar
-preference.
+endpoint. Settings → Reset local data clears `primedev:v2`.
 
 ## PWA
 

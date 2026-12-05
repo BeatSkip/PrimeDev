@@ -3,7 +3,6 @@ import {
   Braces,
   Code2,
   FolderOpen,
-  LayoutDashboard,
   LifeBuoy,
   Settings,
   StickyNote,
@@ -14,38 +13,26 @@ import type { LucideIcon } from 'lucide-react';
 export interface NavItem {
   to: string;
   label: string;
+  shortLabel?: string;
   icon: LucideIcon;
-  section: 'workspace' | 'data' | 'system';
   end?: boolean;
-  countKey?: 'apps' | 'notes' | 'files' | 'programs';
 }
 
+/** Primary destinations, kept intentionally short. */
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, section: 'workspace', end: true },
-  { to: '/apps', label: 'Applications', icon: AppWindow, section: 'workspace', countKey: 'apps' },
-  { to: '/ide', label: 'Studio', icon: Code2, section: 'workspace' },
-  { to: '/files', label: 'Files', icon: FolderOpen, section: 'data', countKey: 'files' },
-  { to: '/vars', label: 'Variables', icon: Braces, section: 'data' },
-  { to: '/notes', label: 'Notes', icon: StickyNote, section: 'data', countKey: 'notes' },
-  { to: '/console', label: 'Console', icon: Terminal, section: 'data' },
-  { to: '/settings', label: 'Settings', icon: Settings, section: 'system' },
-  { to: '/help', label: 'Help & roadmap', icon: LifeBuoy, section: 'system' },
+  { to: '/apps', label: 'Apps', icon: AppWindow },
+  { to: '/ide', label: 'Studio', icon: Code2 },
+  { to: '/files', label: 'Files', icon: FolderOpen },
+  { to: '/notes', label: 'Notes', icon: StickyNote },
+  { to: '/vars', label: 'Vars', icon: Braces },
+  { to: '/console', label: 'Console', icon: Terminal },
 ];
 
-export const PAGE_TITLES: Record<string, string> = {
-  '/': 'Overview',
-  '/apps': 'Applications',
-  '/ide': 'Studio',
-  '/files': 'Files',
-  '/vars': 'Variables',
-  '/notes': 'Notes',
-  '/console': 'Console',
-  '/settings': 'Settings',
-  '/help': 'Help & roadmap',
-};
+export const MOBILE_NAV_ITEMS = NAV_ITEMS.slice(0, 4);
 
-export function pageTitle(pathname: string): string {
-  if (pathname.startsWith('/apps')) return 'Applications';
-  if (pathname.startsWith('/ide')) return 'Studio';
-  return PAGE_TITLES[pathname] ?? 'Overview';
-}
+export const SECONDARY_NAV_ITEMS: NavItem[] = [
+  { to: '/vars', label: 'Variables', icon: Braces },
+  { to: '/console', label: 'Console', icon: Terminal },
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/help', label: 'Help', icon: LifeBuoy },
+];

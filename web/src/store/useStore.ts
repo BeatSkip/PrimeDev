@@ -49,8 +49,6 @@ export interface StoreState {
   drafts: Drafts;
   deleted: DeletedFiles;
   noteDrafts: Record<string, string>;
-  deviceOpen: boolean;
-  paletteOpen: boolean;
   connectOpen: boolean;
   installOpen: boolean;
 
@@ -67,8 +65,6 @@ export interface StoreState {
   deleteFile: (app: string, file: string) => void;
   discardDrafts: (app?: string) => void;
   setNoteDraft: (name: string, text: string) => void;
-  setDeviceOpen: (open: boolean) => void;
-  setPaletteOpen: (open: boolean) => void;
   setConnectOpen: (open: boolean) => void;
   setInstallOpen: (open: boolean) => void;
   addLog: (entry: Omit<LogEntry, 'id' | 'at'>) => void;
@@ -133,11 +129,6 @@ export const useStore = create<StoreState>()(
           title: 'Backup complete',
           detail: `${enriched.apps.length} apps · ${enriched.fileCount} files · ${enriched.totalBytes} bytes`,
         });
-        addToast(
-          'success',
-          'Calculator contents refreshed',
-          `${enriched.apps.length} apps, ${enriched.programs.length} programs and ${enriched.notes.length} notes are ready.`,
-        );
       };
 
       const wireCollector = (collector: BackupCollector) => {
@@ -217,8 +208,6 @@ export const useStore = create<StoreState>()(
         drafts: {},
         deleted: {},
         noteDrafts: {},
-        deviceOpen: false,
-        paletteOpen: false,
         connectOpen: false,
         installOpen: false,
 
@@ -373,8 +362,6 @@ export const useStore = create<StoreState>()(
         setNoteDraft: (name, text) =>
           set((state) => ({ noteDrafts: { ...state.noteDrafts, [name]: text } })),
 
-        setDeviceOpen: (open) => set({ deviceOpen: open }),
-        setPaletteOpen: (open) => set({ paletteOpen: open }),
         setConnectOpen: (open) => set({ connectOpen: open }),
         setInstallOpen: (open) => set({ installOpen: open }),
 

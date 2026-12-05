@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Braces, Calculator, Download, Grid2x2, Hash, List, Search, Settings2, Sigma } from 'lucide-react';
+import { Braces, Calculator, Download, Grid2x2, Hash, List, Search, Sigma } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { PageHead } from '@/components/PageHead';
 import { EmptyState } from '@/components/EmptyState';
@@ -59,7 +59,7 @@ export function VariablesPage() {
       <PageHead
         eyebrow="Workspace state"
         title="Variables"
-        description="Real, complex, list and matrix values captured with the backup. Variable decoding is still experimental — demo mode shows the intended presentation."
+        description="Values captured with the last backup."
         actions={
           <>
             <Button variant="outline" onClick={exportVariables} disabled={!variables.length}>
@@ -89,7 +89,6 @@ export function VariablesPage() {
                 <ToggleGroupItem key={value} value={value} className="text-[11px] capitalize">{value}</ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <Badge variant="outline" className="ml-auto font-mono text-[10px]">{filtered.length} values</Badge>
           </div>
 
           {filtered.length === 0 ? (
@@ -112,30 +111,23 @@ export function VariablesPage() {
             </div>
           )}
 
-          <section className="section">
-            <div className="section-head">
-              <div className="section-title"><Settings2 size={14} /> Calculator settings snapshot</div>
-              <span className="count-badge">{Object.keys(snapshot.settings).length} keys</span>
-            </div>
-            {Object.keys(snapshot.settings).length === 0 ? (
-              <Card className="p-5 text-center text-xs text-muted-foreground">
-                No settings decoded yet. Settings files are visible in the file index.
-              </Card>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {Object.keys(snapshot.settings).length > 0 ? (
+            <details className="vars-settings">
+              <summary>Calculator settings ({Object.keys(snapshot.settings).length})</summary>
+              <div className="vars-settings-grid">
                 {Object.entries(snapshot.settings).map(([key, value]) => (
-                  <Card key={key} className="flex-row items-center justify-between gap-4 px-4 py-3">
-                    <div className="text-[11.5px] text-muted-foreground">{key}</div>
-                    <div className="font-mono text-[11px] text-foreground">{value}</div>
-                  </Card>
+                  <div key={key} className="vars-setting">
+                    <span>{key}</span>
+                    <span>{value}</span>
+                  </div>
                 ))}
               </div>
-            )}
-          </section>
+            </details>
+          ) : null}
 
-          <div className="mt-8 flex items-center gap-2 text-[10.5px] text-muted-foreground">
+          <div className="vars-captured">
             <Calculator size={13} />
-            Captured {new Date(snapshot.receivedAt).toLocaleString()} · {snapshot.source === 'demo' ? 'demo data' : 'live backup'}
+            {snapshot.source === 'demo' ? 'Demo data' : 'Live backup'} · {new Date(snapshot.receivedAt).toLocaleString()}
           </div>
         </>
       )}
@@ -159,9 +151,7 @@ function VariableCard({ variable }: { variable: PrimeVariable }) {
         </span>
       </div>
       <div className="var-value">{variable.display}</div>
-      <div className="var-foot">
-        {variable.size ? `${variable.size} elements` : 'scalar value'} · decoded from backup
-      </div>
+      {variable.size ? <div className="var-foot">{variable.size} elements</div> : null}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function NotesPage() {
       <PageHead
         eyebrow="Calculator notes"
         title="Notes"
-        description="Read notes straight from the backup and prepare local edits. Writing notes back to the calculator is on the protocol roadmap — nothing here is sent yet."
+        description="Notes from the last backup. Local edits are not written back yet."
         actions={
           <>
             <Button variant="outline" onClick={download} disabled={!selected}>

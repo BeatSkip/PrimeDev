@@ -77,7 +77,7 @@ export function SettingsPage() {
       <PageHead
         eyebrow="Preferences"
         title="Settings"
-        description="Everything is stored locally in this browser. There is no account and no server — settings, notebooks and drafts survive a page reload."
+        description="Stored locally in this browser. No account, no server."
         actions={
           canInstall ? (
             <Button variant="outline" onClick={() => setInstallOpen(true)}>

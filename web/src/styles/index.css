@@ -6,6 +6,7 @@
 @import './shell.css';
 @import './pages.css';
 @import './syntax.css';
+@import './simplified.css';
 
 @custom-variant dark (&:is(.dark *));
 

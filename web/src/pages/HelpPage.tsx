@@ -9,7 +9,7 @@ import {
   FileCode2,
   Github,
   Keyboard,
-  Lock,
+  Terminal,
   Puzzle,
   ShieldCheck,
   Sparkles,
@@ -29,13 +29,13 @@ const STEPS = [
     icon: Usb,
     title: 'Connect over WebHID',
     text: 'Plug the Prime in with USB, wake it, then choose Connect. The handshake reads the serial, firmware and build, rejects builds older than 10591 and negotiates frame protocol V2.',
-    action: { label: 'Open connect dialog', to: '/?connect=1' },
+    action: { label: 'Open connect dialog', to: '/apps?connect=1' },
   },
   {
     icon: FileCode2,
     title: 'Pull a backup',
     text: 'The 0xF9 backup walks the app directory, programs, notes, variables and the raw file index. Compressed entries are inflated in the browser with zlib before parsing.',
-    action: { label: 'See the dashboard', to: '/' },
+    action: { label: 'See your apps', to: '/apps' },
   },
   {
     icon: FileCode2,
@@ -46,11 +46,12 @@ const STEPS = [
 ];
 
 const SHORTCUTS: Array<[string, string]> = [
-  ['Command palette', 'mod K'],
-  ['Search files', '/'],
+  ['Shortcut help', '?'],
+  ['Go to Apps', 'G A'],
+  ['Go to Studio', 'G I'],
+  ['Go to Files', 'G F'],
   ['Send active app', 'mod S'],
   ['Close dialog', 'Esc'],
-  ['Toggle sidebar', 'mod B'],
 ];
 
 const ROADMAP = [
@@ -71,7 +72,7 @@ export function HelpPage() {
       <PageHead
         eyebrow="Handbook"
         title="Help & protocol notes"
-        description="PrimeDev is a static front-end for the HP Prime USB protocol, rebuilt from the original Blazor prototype. Everything below runs in the tab — no bridge, no installer, no server."
+        description="A static front-end for the HP Prime USB protocol. Everything runs in this tab."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -213,8 +214,8 @@ export function HelpPage() {
             </p>
             <h3>Installed</h3>
             <p>
-              A service worker precaches the shell and app icons. Use <span className="font-mono">Install app</span> in the
-              header to run PrimeDev in its own window. Updates are applied on the next navigation.
+              A service worker precaches the shell and app icons. Use <span className="font-mono">Settings → Install app</span>
+              to run PrimeDev in its own window. Updates are applied on the next navigation.
             </p>
             <h3>Hosting</h3>
             <p>
@@ -268,7 +269,7 @@ export function HelpPage() {
           </a>
         </Button>
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/console"><Lock size={12} /> Open console</Link>
+          <Link to="/console"><Terminal size={12} /> Open console</Link>
         </Button>
       </section>
 

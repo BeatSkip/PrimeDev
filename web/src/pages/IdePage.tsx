@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AppWindow,
   ArrowLeft,
-  ArrowUpRight,
-  Check,
   Code2,
   Download,
   FileCode2,
@@ -13,8 +12,6 @@ import {
   FileText,
   FolderOpen,
   MoreHorizontal,
-  PanelLeft,
-  PanelRight,
   Plus,
   RotateCcw,
   Send,
@@ -25,12 +22,10 @@ import { useStore } from '@/store/useStore';
 import { AppIcon } from '@/components/AppIcon';
 import { EmptyState } from '@/components/EmptyState';
 import { CodeEditor } from '@/features/ide/Editor';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -47,22 +42,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  dirtyFileCount,
-  editorLanguageFor,
-  isDirty,
-  sanitizeFileName,
-  withDrafts,
-  type EditorLanguage,
-} from '@/lib/workspace';
-import { cx, formatBytes } from '@/lib/format';
-import { downloadSourceFile, exportApp } from '@/lib/exporters';
-import { downloadBlob } from '@/lib/hp/bytes';
+import { exportApp } from '@/lib/exporters';
+import { dirtyFileCount, editorLanguageFor, isDirty, sanitizeFileName, withDrafts, type EditorLanguage } from '@/lib/workspace';
+import { downloadBlob, downloadText } from '@/lib/hp/bytes';
+import { cx } from '@/lib/format';
 import { supportsWebHid } from '@/lib/hp/transport';
-import type { AppFile } from '@/lib/hp/types';
+import type { AppFile, FileKind } from '@/lib/hp/types';
 
-const FILE_ICONS: Record<string, typeof FileCode2> = {
+const FILE_ICONS: Record<FileKind, typeof FileCode2> = {
   python: FileCode2,
   ppl: FileCode2,
   note: FileText,
@@ -101,7 +88,6 @@ export function IdePage() {
   const [active, setActive] = useState<string | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1, selected: 0 });
   const [explorerOpen, setExplorerOpen] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 1180);
   const [addOpen, setAddOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AppFile | null>(null);
   const [newFileName, setNewFileName] = useState('notes.txt');
@@ -118,7 +104,7 @@ export function IdePage() {
     const first = requested ?? names[0] ?? null;
     setTabs(first ? [first] : []);
     setActive(first);
-    // Only re-seed when the selected app or URL file changes, not on each keystroke.
+    // Only re-seed when the app or the requested file changes, not on each keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app?.name, fileParam]);
 
@@ -136,15 +122,15 @@ export function IdePage() {
   if (!snapshot) {
     return (
       <div className="ide-empty">
-        <Card className="w-full max-w-lg p-0">
+        <Card className="w-full max-w-md p-0">
           <EmptyState
             icon={<Code2 size={22} />}
-            title="The studio needs a backup first"
-            text="Connect an HP Prime to load its applications, or start a demo session to explore the editor with realistic Python and PPL sources."
+            title="Open a calculator first"
+            text="The studio edits apps from a backup. Connect an HP Prime or load the demo."
             action={
-              <div className="flex gap-2">
-                <Button onClick={() => setConnectOpen(true)} disabled={!supportsWebHid()}>Connect calculator</Button>
-                <Button variant="outline" onClick={() => void startDemo()}>Explore demo</Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setConnectOpen(true)} disabled={!supportsWebHid()}>Connect</Button>
+                <Button variant="outline" onClick={() => void startDemo()}>Demo</Button>
               </div>
             }
           />
@@ -158,12 +144,8 @@ export function IdePage() {
     return (
       <div className="ide-empty ide-picker-view">
         <div className="ide-picker">
-          <div className="eyebrow">Studio</div>
-          <h1 className="page-title mt-2">Pick an application to edit.</h1>
-          <p className="page-desc mt-2">
-            Choose a Python or PPL app. The studio opens its files, tracks unsaved edits and sends the complete
-            app back to the calculator as a single 0xF7 transfer.
-          </p>
+          <h1 className="page-title">Studio</h1>
+          <p className="page-desc mt-2">Choose an app to edit its files.</p>
           <div className="ide-picker-grid">
             {editableApps.map((item) => (
               <button
@@ -174,9 +156,8 @@ export function IdePage() {
                 <AppIcon icon={item.icon} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="ide-picker-name truncate">{item.name}</div>
-                  <div className="ide-picker-meta">{item.files.length} files · {item.isSystem ? 'system' : 'user'}</div>
+                  <div className="ide-picker-meta">{item.files.length} files</div>
                 </div>
-                <ArrowUpRight size={14} className="text-muted-foreground" />
               </button>
             ))}
           </div>
@@ -184,17 +165,12 @@ export function IdePage() {
             <Card className="mt-4 p-0">
               <EmptyState
                 icon={<FileCode2 size={22} />}
-                title="No editable files yet"
-                text="This backup does not contain any app files. Open the app shelf to inspect the raw file index."
-                action={<Button variant="outline" onClick={() => navigate('/apps')}>Open app shelf</Button>}
+                title="No editable files"
+                text="This backup has no app files."
+                action={<Button variant="outline" onClick={() => navigate('/apps')}>Back to apps</Button>}
               />
             </Card>
           ) : null}
-          <div className="mt-5">
-            <Button variant="ghost" size="sm" onClick={() => navigate('/apps')}>
-              <ArrowLeft size={13} /> Back to applications
-            </Button>
-          </div>
         </div>
       </div>
     );
@@ -203,7 +179,6 @@ export function IdePage() {
   const activeFile = merged.files.find((file) => file.name === active) ?? null;
   const activeDraft = activeFile && activeFile.text !== undefined ? activeFile.text : '';
   const language: EditorLanguage = activeFile ? editorLanguageFor(activeFile.name) : 'text';
-  const fileCount = merged.files.length;
 
   const openFile = (name: string) => {
     setTabs((current) => (current.includes(name) ? current : [...current, name]));
@@ -220,7 +195,7 @@ export function IdePage() {
 
   const downloadActive = () => {
     if (!activeFile) return;
-    if (activeFile.text !== undefined) downloadSourceFile(activeFile.name, activeFile.text);
+    if (activeFile.text !== undefined) downloadText(activeFile.name, activeFile.text);
     else downloadBlob(activeFile.name, activeFile.bytes);
   };
 
@@ -239,45 +214,31 @@ export function IdePage() {
     setNewFileError('');
     setNewFileName('notes.txt');
     openFile(name);
-    addToast('info', 'File created in the draft', `“${name}” is not on the calculator until you send the app.`);
+    addToast('info', 'File added to the draft', 'Send the app to save it on the calculator.');
   };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
     deleteFile(app.name, deleteTarget.name);
     closeTab(deleteTarget.name);
-    addToast('info', 'File removed from the draft', `Send ${app.name} to apply the deletion on the calculator.`);
+    addToast('info', 'File removed from the draft', 'Send the app to apply it on the calculator.');
     setDeleteTarget(null);
-  };
-
-  const send = async () => {
-    await sendApp(app.name);
   };
 
   return (
     <div className="ide">
       <div className="ide-topbar">
-        <Button variant="ghost" size="icon-sm" onClick={() => navigate('/apps')} aria-label="Back to applications">
+        <Button variant="ghost" size="icon-sm" onClick={() => navigate('/apps')} aria-label="Back to apps">
           <ArrowLeft size={16} />
         </Button>
-        <div className="ide-topbar-identity flex items-center gap-2.5 min-w-0">
-          <AppIcon icon={app.icon} size="md" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="ide-topbar-name">{app.name}</span>
-              {dirty ? (
-                <Badge variant="warning" className="font-mono text-[9px]">
-                  {dirtyCount} UNSAVED
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="font-mono text-[9px] gap-1">
-                  <Check size={9} /> SYNCED
-                </Badge>
-              )}
-            </div>
-            <div className="ide-topbar-sub">
-              {app.isSystem ? 'system app' : 'user app'} · {fileCount} {fileCount === 1 ? 'file' : 'files'} · {formatBytes(app.size)}
-            </div>
+        <AppIcon icon={app.icon} size="sm" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="ide-topbar-name truncate">{app.name}</span>
+            {dirty ? <span className="ide-unsaved-dot" title={`${dirtyCount} unsaved`} /> : null}
+          </div>
+          <div className="ide-topbar-sub">
+            {app.isSystem ? 'System' : 'User'} · {merged.files.length} files
           </div>
         </div>
         <div className="spacer" />
@@ -286,83 +247,51 @@ export function IdePage() {
           size="icon-sm"
           className="ide-mobile-toggle"
           onClick={() => setExplorerOpen((value) => !value)}
-          aria-label="Toggle file explorer"
+          aria-label="Files"
         >
-          <PanelLeft size={16} />
+          <FolderOpen size={16} />
         </Button>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="ide-topbar-inspector" onClick={() => setInspectorOpen((value) => !value)} aria-label="Toggle inspector">
-              <PanelRight size={16} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Inspector</TooltipContent>
-        </Tooltip>
-        <div className="topbar-divider" />
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ide-topbar-secondary"
-          onClick={() => {
-            discardDrafts(app.name);
-            addToast('info', 'Drafts discarded', 'Files restored to the last backup.');
-          }}
-          disabled={!dirty}
-        >
-          <RotateCcw size={13} /> Discard
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ide-topbar-secondary"
-          onClick={() => exportApp(app, drafts, deleted)}
-        >
-          <Download size={13} /> Export
-        </Button>
-        <Button size="sm" onClick={() => void send()} disabled={!connected}>
-          <Send size={13} /> Send app
+        <Button size="sm" onClick={() => void sendApp(app.name)} disabled={!connected}>
+          <Send size={13} /> Send
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="More studio actions">
+            <Button variant="ghost" size="icon-sm" aria-label="More actions">
               <MoreHorizontal size={16} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Studio</DropdownMenuLabel>
+            <DropdownMenuLabel>{app.name}</DropdownMenuLabel>
             <DropdownMenuItem
               onSelect={() => {
                 discardDrafts(app.name);
-                addToast('info', 'Drafts discarded', 'Files restored to the last backup.');
+                addToast('info', 'Changes discarded', 'Files are back to the last backup.');
               }}
               disabled={!dirty}
             >
               <RotateCcw /> Discard changes
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAddOpen(true)}>
+              <FilePlus2 /> New file
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={downloadActive} disabled={!activeFile}>
+              <Download /> Download file
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => exportApp(app, drafts, deleted)}>
               <Download /> Export app
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate(`/apps/${encodeURIComponent(app.name)}`)}>
-              <FolderOpen /> App details
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => downloadActive()}
-              disabled={!activeFile || activeFile.text === undefined}
-            >
-              <Download /> Download active file
-            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => activeFile && setDeleteTarget(activeFile)} disabled={!activeFile}>
-              <Trash2 /> Delete active file
+              <Trash2 /> Delete file
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <div className={cx('ide-main', explorerOpen && 'explorer-open', inspectorOpen && 'inspector-open')}>
+      <div className={cx('ide-main', explorerOpen && 'explorer-open')}>
         <aside className="ide-explorer">
           <div className="ide-pane-head">
-            <span>Explorer</span>
+            <span>Files</span>
             <div className="flex items-center">
               <Button variant="ghost" size="icon-sm" onClick={() => setAddOpen(true)} aria-label="New file">
                 <Plus size={14} />
@@ -372,7 +301,7 @@ export function IdePage() {
                 size="icon-sm"
                 className="ide-mobile-toggle"
                 onClick={() => setExplorerOpen(false)}
-                aria-label="Close explorer"
+                aria-label="Close files"
               >
                 <X size={14} />
               </Button>
@@ -394,19 +323,11 @@ export function IdePage() {
               );
             })}
             {merged.files.length === 0 ? (
-              <div className="px-2 py-4 text-center text-[10.5px] leading-relaxed text-muted-foreground">
-                No files in this app.
+              <div className="ide-explorer-empty">
+                No files yet.
+                <button onClick={() => setAddOpen(true)}>Add one</button>
               </div>
             ) : null}
-          </div>
-          <div className="ide-explorer-section">
-            <div className="font-medium text-foreground">{app.note ? 'App note' : 'No app note'}</div>
-            <p className="mt-1 line-clamp-4">{app.note || '—'}</p>
-          </div>
-          <div className="ide-explorer-foot">
-            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => setAddOpen(true)}>
-              <FilePlus2 size={13} /> New file
-            </Button>
           </div>
         </aside>
 
@@ -435,12 +356,6 @@ export function IdePage() {
                 </button>
               </div>
             ))}
-            <div className="flex-1" />
-            {activeFile ? (
-              <button className="ide-tab" onClick={() => setInspectorOpen((value) => !value)} title="Toggle inspector">
-                <PanelRight size={11} />
-              </button>
-            ) : null}
           </div>
 
           {activeFile && activeFile.text !== undefined ? (
@@ -460,137 +375,39 @@ export function IdePage() {
                 </div>
                 <div className="mt-3 text-[13px] font-semibold">Binary file</div>
                 <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                  {activeFile.name} is a {formatBytes(activeFile.size)} binary asset. PrimeDev keeps it intact in the app draft; use Export to download the package.
+                  {activeFile.name} stays intact in the app draft.
                 </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => downloadActive()}
-                >
-                  <Download size={13} /> Download raw
+                <Button variant="outline" size="sm" className="mt-3" onClick={downloadActive}>
+                  <Download size={13} /> Download
                 </Button>
               </div>
             </div>
           ) : (
             <div className="ide-editor-host grid place-items-center p-6">
               <EmptyState
-                icon={<FileCode2 size={20} />}
-                title={fileCount === 0 ? 'This app has no files' : 'No file selected'}
-                text={fileCount === 0 ? 'Create a file to start building. It will be added to the app draft.' : 'Pick a file in the explorer to start editing.'}
-                action={
-                  <Button size="sm" onClick={() => setAddOpen(true)}>
-                    <Plus size={13} /> New file
-                  </Button>
-                }
+                icon={merged.files.length === 0 ? <AppWindow size={20} /> : <FileCode2 size={20} />}
+                title={merged.files.length === 0 ? 'No files in this app' : 'No file open'}
+                text={merged.files.length === 0 ? 'Add a .py, .hpprgm or .txt file to start.' : 'Pick a file on the left.'}
+                action={<Button size="sm" onClick={() => setAddOpen(true)}><Plus size={13} /> New file</Button>}
               />
             </div>
           )}
 
           <div className="ide-statusbar">
-            <span className="text-brand">{language === 'ppl' ? 'PPL' : language === 'python' ? 'Python' : 'Plain text'}</span>
+            <span className="text-brand">{language === 'ppl' ? 'PPL' : language === 'python' ? 'Python' : 'Text'}</span>
             <span>{activeFile?.name ?? 'no file'}</span>
             <span>Ln {cursor.line}, Col {cursor.column}</span>
-            {cursor.selected > 0 ? <span>{cursor.selected} selected</span> : null}
             <span className="spacer" />
-            {dirty ? <span className="warn">● {dirtyCount} unsaved</span> : <span className="ok">● synced</span>}
-            <span>UTF-8</span>
-            <span>Spaces: 4</span>
-            {settings.editorLineWrap ? <span>Wrap</span> : null}
+            {dirty ? <span className="warn">{dirtyCount} unsaved</span> : <span className="ok">synced</span>}
           </div>
         </section>
-
-        <aside className={cx('ide-inspector', inspectorOpen && 'mobile-open')}>
-          <div className="ide-pane-head">
-            <span>Inspector</span>
-            <div className="flex items-center">
-              <Button variant="ghost" size="icon-sm" onClick={() => setInspectorOpen(false)} aria-label="Close inspector">
-                <X size={14} />
-              </Button>
-            </div>
-          </div>
-          <Tabs defaultValue="file" className="flex-1 min-h-0 gap-0">
-            <div className="px-3 pt-3">
-              <TabsList className="w-full">
-                <TabsTrigger value="file">File</TabsTrigger>
-                <TabsTrigger value="app">App</TabsTrigger>
-                <TabsTrigger value="note">Note</TabsTrigger>
-              </TabsList>
-            </div>
-            <div className="ide-inspector-body">
-              <TabsContent value="file" className="m-0">
-                {activeFile ? (
-                  <>
-                    <div className="inspector-label">Active file</div>
-                    <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5">
-                      <FileCode2 size={15} className="text-brand" />
-                      <span className="truncate font-mono text-[11px]">{activeFile.name}</span>
-                    </div>
-                    <dl>
-                      <div className="inspector-kv"><dt>Kind</dt><dd>{activeFile.kind}</dd></div>
-                      <div className="inspector-kv"><dt>Size</dt><dd>{formatBytes(activeFile.size)}</dd></div>
-                      <div className="inspector-kv"><dt>Lines</dt><dd>{activeDraft ? activeDraft.split('\n').length : '—'}</dd></div>
-                      <div className="inspector-kv"><dt>State</dt><dd>{activeFile.edited ? 'draft' : 'synced'}</dd></div>
-                    </dl>
-                    <div className="inspector-block">
-                      <div className="inspector-label">Actions</div>
-                      <div className="stack">
-                        <Button size="sm" variant="outline" className="justify-start" onClick={() => downloadActive()}>
-                          <Download size={13} /> Download file
-                        </Button>
-                        <Button size="sm" variant="outline" className="justify-start text-destructive" onClick={() => setDeleteTarget(activeFile)}>
-                          <Trash2 size={13} /> Delete from app
-                        </Button>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-[11px] text-muted-foreground">No file selected.</div>
-                )}
-              </TabsContent>
-              <TabsContent value="app" className="m-0">
-                <div className="inspector-label">Application</div>
-                <dl>
-                  <div className="inspector-kv"><dt>Name</dt><dd>{app.name}</dd></div>
-                  <div className="inspector-kv"><dt>Kind</dt><dd>{app.isSystem ? 'system' : 'user'}</dd></div>
-                  <div className="inspector-kv"><dt>Base</dt><dd>0x{app.baseApp.toString(16).padStart(2, '0')}</dd></div>
-                  <div className="inspector-kv"><dt>Files</dt><dd>{fileCount}</dd></div>
-                  <div className="inspector-kv"><dt>Payload</dt><dd>{formatBytes(app.size)}</dd></div>
-                  <div className="inspector-kv"><dt>Unsaved</dt><dd>{dirtyCount}</dd></div>
-                </dl>
-                <div className="inspector-block">
-                  <div className="inspector-label">Transfer</div>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Sending rebuilds the complete app directory, zlib-compresses it and delivers a 0xF7 message over protocol V2.
-                  </p>
-                </div>
-              </TabsContent>
-              <TabsContent value="note" className="m-0">
-                <div className="inspector-label">Stored app note</div>
-                <div className="inspector-note">{app.note || 'No app note stored on the calculator.'}</div>
-                <div className="inspector-block">
-                  <div className="inspector-label">Device</div>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    {connection.mode === 'demo'
-                      ? 'Demo transport: uploads are acknowledged locally so the whole save flow can be tested.'
-                      : connected
-                        ? 'The HID link is live. Sending writes to the calculator immediately.'
-                        : 'No link. Connect the calculator to enable Send.'}
-                  </p>
-                </div>
-              </TabsContent>
-            </div>
-          </Tabs>
-        </aside>
       </div>
 
       <Dialog open={addOpen} onOpenChange={(open) => { setAddOpen(open); if (!open) setNewFileError(''); }}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
             <DialogTitle>New file</DialogTitle>
-            <DialogDescription>
-              Added to the in-memory app draft. Sending the app writes it to the calculator.
-            </DialogDescription>
+            <DialogDescription>Added to the draft. Send the app to save it on the calculator.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="new-file">File name</Label>
@@ -604,13 +421,13 @@ export function IdePage() {
               className="font-mono"
             />
             <p className="text-[10.5px] text-muted-foreground">
-              Use <span className="font-mono">.py</span> for Python, <span className="font-mono">.hpprgm</span> for PPL, or <span className="font-mono">.txt</span> for notes.
+              <span className="font-mono">.py</span> Python, <span className="font-mono">.hpprgm</span> PPL, <span className="font-mono">.txt</span> text.
             </p>
             {newFileError ? <p className="text-[11px] text-destructive">{newFileError}</p> : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button onClick={submitNewFile}><Plus size={14} /> Create file</Button>
+            <Button onClick={submitNewFile}><Plus size={14} /> Create</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -618,14 +435,14 @@ export function IdePage() {
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>Delete “{deleteTarget?.name}”?</DialogTitle>
+            <DialogTitle>Delete {deleteTarget?.name}?</DialogTitle>
             <DialogDescription>
-              The file will be removed from the app draft. Nothing is written to the calculator until you send the app.
+              Removed from the draft. Nothing changes on the calculator until you send the app.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={confirmDelete}><Trash2 size={14} /> Delete file</Button>
+            <Button variant="destructive" onClick={confirmDelete}><Trash2 size={14} /> Delete</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -3,16 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
   Copy,
-  Download,
-  RefreshCw,
-  FileArchive,
   FileCode2,
   FileImage,
   FileText,
   FolderOpen,
-  HardDrive,
   Search,
-  Table2,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { PageHead } from '@/components/PageHead';
@@ -25,7 +20,6 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { exportBackup } from '@/lib/exporters';
 import { withDrafts } from '@/lib/workspace';
 import { cx, formatBytes, formatDateTime } from '@/lib/format';
 
@@ -35,9 +29,6 @@ export function FilesPage() {
   const drafts = useStore((s) => s.drafts);
   const deleted = useStore((s) => s.deleted);
   const addToast = useStore((s) => s.addToast);
-  const connection = useStore((s) => s.connection);
-  const requestBackup = useStore((s) => s.requestBackup);
-  const connected = connection.state === 'connected' || connection.state === 'backup';
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [typeFilter, setTypeFilter] = useState('all');
@@ -78,28 +69,12 @@ export function FilesPage() {
     }
   };
 
-  const compressed = files.filter((file) => file.compressed).length;
-
   return (
     <div className="page">
       <PageHead
         eyebrow="Calculator files"
         title="Files"
-        description={
-          snapshot
-            ? `A complete index of the last backup — ${snapshot.fileCount} files, ${formatBytes(snapshot.totalBytes)} on the wire. ${compressed} payloads arrived zlib-compressed.`
-            : 'The file index is built from the last calculator backup. Connect or start a demo to populate it.'
-        }
-        actions={
-          <>
-            <Button variant="outline" onClick={() => void requestBackup()} disabled={!connected}>
-              <RefreshCw size={14} /> Refresh backup
-            </Button>
-            <Button onClick={() => snapshot && exportBackup(snapshot)} disabled={!snapshot}>
-              <Download size={14} /> Export JSON
-            </Button>
-          </>
-        }
+        description={snapshot ? `${snapshot.fileCount} files from the last backup.` : 'Connect a calculator to load the file index.'}
       />
 
       {!snapshot ? (
@@ -113,28 +88,6 @@ export function FilesPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { label: 'Indexed', value: snapshot.fileCount, icon: Table2 },
-              { label: 'Payload', value: formatBytes(snapshot.totalBytes), icon: HardDrive },
-              { label: 'Compressed', value: compressed, icon: FileArchive },
-              { label: 'App files', value: appFiles.length, icon: FileCode2 },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Card key={item.label} className="flex-row items-center gap-3 p-3.5">
-                  <div className="grid size-8 place-items-center rounded-lg border border-border bg-surface-2 text-muted-foreground">
-                    <Icon size={15} />
-                  </div>
-                  <div>
-                    <div className="font-mono text-[17px] leading-none">{item.value}</div>
-                    <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{item.label}</div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-
           <Tabs value={tab} onValueChange={setTab}>
             <div className="flex flex-wrap items-center gap-2">
               <TabsList>
@@ -159,9 +112,6 @@ export function FilesPage() {
                   </SelectContent>
                 </Select>
               ) : null}
-              <Badge variant="outline" className="ml-auto font-mono text-[10px]">
-                {tab === 'device' ? filteredDeviceFiles.length : filteredAppFiles.length} shown
-              </Badge>
             </div>
 
             <TabsContent value="device" className="mt-3">

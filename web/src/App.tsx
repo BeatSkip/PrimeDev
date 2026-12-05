@@ -1,24 +1,23 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
   HashRouter,
+  Navigate,
   Outlet,
   Route,
   Routes,
   useLocation,
+  useNavigate,
   useSearchParams,
 } from 'react-router-dom';
-import { Compass, Home, LifeBuoy } from 'lucide-react';
+import { Compass, LifeBuoy } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { CommandPalette } from '@/components/CommandPalette';
 import { ConnectDialog } from '@/components/ConnectDialog';
-import { DeviceDrawer } from '@/components/DeviceDrawer';
 import { InstallDialog } from '@/components/InstallDialog';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/EmptyState';
-import { DashboardPage } from '@/pages/DashboardPage';
 import { AppsPage } from '@/pages/AppsPage';
 import { FilesPage } from '@/pages/FilesPage';
 import { VariablesPage } from '@/pages/VariablesPage';
@@ -88,34 +87,44 @@ function RouteEffects() {
 }
 
 function GlobalShortcuts() {
-  const setPaletteOpen = useStore((state) => state.setPaletteOpen);
-  const paletteOpen = useStore((state) => state.paletteOpen);
+  const navigate = useNavigate();
 
   useEffect(() => {
+    let armed = false;
+    let timer = 0;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const typing =
+      if (
         target instanceof HTMLElement &&
-        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) return;
 
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (event.key === '?' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
-        setPaletteOpen(!paletteOpen);
+        navigate('/help');
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        window.dispatchEvent(new Event('prime:toggle-sidebar'));
+      if (event.key.toLowerCase() === 'g' && !event.metaKey && !event.ctrlKey) {
+        armed = true;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { armed = false; }, 900);
         return;
       }
-      if (event.key === '/' && !typing && !paletteOpen) {
+      if (!armed) return;
+      const routes: Record<string, string> = { a: '/apps', i: '/ide', f: '/files', n: '/notes', c: '/console', v: '/vars' };
+      const to = routes[event.key.toLowerCase()];
+      armed = false;
+      if (to) {
         event.preventDefault();
-        setPaletteOpen(true);
+        navigate(to);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [paletteOpen, setPaletteOpen]);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [navigate]);
 
   return null;
 }
@@ -130,8 +139,7 @@ function NotFoundPage() {
           text="The address may be from the old Blazor build. Pick a destination below and the shell will keep your session."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild><a href="#/"><Home size={13} /> Overview</a></Button>
-              <Button variant="outline" asChild><a href="#/apps"><Compass size={13} /> Applications</a></Button>
+              <Button asChild><a href="#/apps"><Compass size={13} /> Apps</a></Button>
               <Button variant="ghost" asChild><a href="#/help"><LifeBuoy size={13} /> Help</a></Button>
             </div>
           }
@@ -167,9 +175,9 @@ export default function App() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route element={<Layout />}>
-              <Route path="/" element={<DashboardPage />} />
+              <Route path="/" element={<Navigate to="/apps" replace />} />
               <Route path="/apps" element={<AppsPage />} />
-              <Route path="/apps/:appName" element={<AppsPage />} />
+              <Route path="/apps/:appName" element={<Navigate to="/apps" replace />} />
               <Route path="/ide" element={<IdePage />} />
               <Route path="/files" element={<FilesPage />} />
               <Route path="/vars" element={<VariablesPage />} />
@@ -181,10 +189,8 @@ export default function App() {
             </Route>
           </Routes>
         </Suspense>
-        <CommandPalette />
         <ConnectDialog />
         <InstallDialog />
-        <DeviceDrawer />
       </HashRouter>
       <Toaster />
     </TooltipProvider>
