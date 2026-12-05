@@ -53,10 +53,11 @@ detail were reference material, not actions, and they crowded the editor.
 
 The monitor button in the top bar opens the HP Prime G2 panel on the right:
 
-- Desktop: a 320–620 px dock beside the page, resizable by its left edge.
-  Double-click or arrow keys reset/adjust the width; the width is remembered.
-- Tablet: a right-side overlay with a dismiss scrim.
-- Phone: full height below the top bar.
+- Desktop and tablet: a 320–620 px dock beside the page (capped at half the
+  viewport), resizable by its left edge. Double-click or arrow keys reset/adjust
+  the width; the width is remembered. The page stays fully interactive.
+- Phone: a full-height slide-over from the right (there is no room for two
+  usable panes); the app keeps its state underneath, and closing returns to it.
 - The core is still in development, so the stage currently renders a clearly
   labelled placeholder rather than a fake calculator.
 - `VITE_EMULATOR_URL` mounts an external WASM build in the same panel. The host

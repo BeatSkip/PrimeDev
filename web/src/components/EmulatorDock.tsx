@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Cpu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/lib/format';
@@ -8,14 +8,19 @@ const MIN_WIDTH = 320;
 const MAX_WIDTH = 620;
 const WIDTH_KEY = 'primedev:emulator-width';
 
-function clamp(value: number) {
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+function viewportMax() {
+  const half = typeof window === 'undefined' ? MAX_WIDTH : Math.floor(window.innerWidth / 2);
+  return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, half));
+}
+
+function clampWidth(value: number) {
+  return Math.min(viewportMax(), Math.max(MIN_WIDTH, value));
 }
 
 function storedWidth() {
   if (typeof window === 'undefined') return DEFAULT_WIDTH;
   const value = Number(window.localStorage.getItem(WIDTH_KEY));
-  return Number.isFinite(value) && value > 0 ? clamp(value) : DEFAULT_WIDTH;
+  return Number.isFinite(value) && value > 0 ? clampWidth(value) : DEFAULT_WIDTH;
 }
 
 export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -25,8 +30,6 @@ export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => 
   const emulatorSrc = import.meta.env.VITE_EMULATOR_URL as string | undefined;
 
   useEffect(() => () => document.body.classList.remove('is-resizing-emulator'), []);
-
-  if (!open) return null;
 
   const finishDrag = () => {
     if (!drag.current) return;
@@ -40,7 +43,7 @@ export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => 
     event.preventDefault();
     const step = event.shiftKey ? 40 : 16;
     setWidth((current) => {
-      const next = clamp(current + (event.key === 'ArrowLeft' ? step : -step));
+      const next = clampWidth(current + (event.key === 'ArrowLeft' ? step : -step));
       widthRef.current = next;
       window.localStorage.setItem(WIDTH_KEY, String(next));
       return next;
@@ -48,10 +51,13 @@ export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   return (
-    <>
-      <button className="emulator-scrim" aria-label="Dismiss emulator" onClick={onClose} />
-
-      <aside className="emulator-dock" style={{ width }} aria-label="HP Prime G2 emulator">
+    <div
+      className={cx('emulator-shell', open && 'is-open')}
+      style={{ '--dock-w': `${width}px` } as CSSProperties}
+      aria-hidden={!open}
+      inert={!open}
+    >
+      <aside className="emulator-dock" aria-label="HP Prime G2 emulator">
         <div
           className="emulator-resize"
           role="separator"
@@ -68,7 +74,7 @@ export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => 
           }}
           onPointerMove={(event) => {
             if (!drag.current) return;
-            const next = clamp(drag.current.startWidth + drag.current.startX - event.clientX);
+            const next = clampWidth(drag.current.startWidth + drag.current.startX - event.clientX);
             widthRef.current = next;
             setWidth(next);
           }}
@@ -117,6 +123,6 @@ export function EmulatorDock({ open, onClose }: { open: boolean; onClose: () => 
           )}
         </div>
       </aside>
-    </>
+    </div>
   );
 }

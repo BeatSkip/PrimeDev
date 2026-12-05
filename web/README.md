@@ -58,8 +58,9 @@ works without hardware.
 ## Emulator dock
 
 The monitor icon in the top bar opens a right-side HP Prime G2 panel. It is
-resizable on desktop, persists its width in `localStorage`, and becomes a
-full-height overlay on tablets and phones. `G` then `E` toggles it.
+resizable on desktop and tablet, persists its width in `localStorage`, and
+leaves the page interactive while open. On phones it becomes a full-height
+slide-over from the right. `G` then `E` toggles it.
 
 Until the WASM core is ready the dock shows a placeholder. To mount a build,
 point `VITE_EMULATOR_URL` at an HTML entry point:

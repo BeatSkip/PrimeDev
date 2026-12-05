@@ -442,8 +442,17 @@
 .workspace > .page-scroll {
   min-width: 0;
 }
-.emulator-scrim {
-  display: none;
+.emulator-shell {
+  position: relative;
+  display: flex;
+  flex: none;
+  width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: width 260ms var(--ease-out);
+}
+.emulator-shell.is-open {
+  width: clamp(300px, var(--dock-w, 400px), 50vw);
 }
 .emulator-dock {
   position: relative;
@@ -451,24 +460,24 @@
   display: flex;
   flex: none;
   flex-direction: column;
+  width: clamp(300px, var(--dock-w, 400px), 50vw);
+  height: 100%;
   min-height: 0;
   border-left: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-2) 94%, transparent);
-  animation: emulator-in 180ms var(--ease-out) both;
+  transform: translateX(100%);
+  transition: transform 260ms var(--ease-out);
 }
-@keyframes emulator-in {
-  from {
-    opacity: 0;
-    transform: translateX(10px);
-  }
+.emulator-shell.is-open .emulator-dock {
+  transform: none;
 }
 .emulator-resize {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -4px;
+  left: 0;
   z-index: 3;
-  width: 8px;
+  width: 7px;
   cursor: col-resize;
   touch-action: none;
 }
@@ -477,7 +486,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 3px;
+  left: 0;
   width: 1px;
   background: transparent;
   transition: background 120ms;
@@ -629,34 +638,40 @@ body.is-resizing-emulator * {
   color: var(--brand);
 }
 
-@media (max-width: 1100px) {
-  .emulator-scrim {
-    display: block;
-    position: fixed;
-    inset: var(--topbar-h) 0 0;
-    z-index: 44;
-    border: 0;
-    background: rgb(0 0 0 / 0.38);
-    backdrop-filter: blur(2px);
-  }
-  .emulator-dock {
+/*
+ * Phones are too narrow for two panes, so the dock floats over the page.
+ * There is deliberately no scrim: the app underneath stays clickable.
+ */
+@media (max-width: 699px) {
+  .emulator-shell {
     position: fixed;
     top: var(--topbar-h);
     right: 0;
     bottom: 0;
+    left: 0;
     z-index: 45;
-    width: min(420px, 100vw) !important;
-    border-left: 1px solid var(--border);
+    width: 100%;
+    min-height: 0;
+    transform: translateX(100%);
+    transition: transform 260ms var(--ease-out);
     box-shadow: var(--shadow-lg);
+  }
+  .emulator-shell.is-open {
+    width: 100%;
+    transform: none;
+  }
+  .emulator-dock {
+    width: 100%;
+    transform: none;
   }
   .emulator-resize {
     display: none;
   }
 }
 
-@media (max-width: 640px) {
+/* Keep the dock's stage clear of the mobile tab bar in the split layout. */
+@media (min-width: 700px) and (max-width: 899px) {
   .emulator-dock {
-    left: 0;
-    width: 100% !important;
+    padding-bottom: var(--mobile-nav-h);
   }
 }
