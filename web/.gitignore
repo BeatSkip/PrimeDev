@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dev-dist/
+.vite/
+*.local
+.shot*.mjs
+.dbg*.mjs
