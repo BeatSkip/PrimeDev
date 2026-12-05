@@ -1,0 +1,26 @@
+/* Syntax colours shared by CodeMirror and inline code snippets. */
+:root {
+  --syntax-keyword: #79c4ff;
+  --syntax-string: #ffc98a;
+  --syntax-number: #c8f28b;
+  --syntax-comment: #5f7a94;
+  --syntax-function: #a9d2ff;
+  --syntax-type: #e2b7ff;
+  --syntax-property: #93e8df;
+  --syntax-operator: #9fb6cc;
+  --syntax-bracket: #87a3bd;
+  --syntax-self: #ff9eb5;
+}
+
+[data-theme='light'] {
+  --syntax-keyword: #1c62c9;
+  --syntax-string: #a85f00;
+  --syntax-number: #477e00;
+  --syntax-comment: #7d8ea3;
+  --syntax-function: #245f9c;
+  --syntax-type: #7b3fbf;
+  --syntax-property: #137a70;
+  --syntax-operator: #526a80;
+  --syntax-bracket: #5d7388;
+  --syntax-self: #b03a5b;
+}

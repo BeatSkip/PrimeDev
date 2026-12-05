@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PrimeDev">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101f33"/>
+      <stop offset="0.55" stop-color="#0a1422"/>
+      <stop offset="1" stop-color="#060b12"/>
+    </linearGradient>
+    <linearGradient id="p" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#79dcff"/>
+      <stop offset="0.5" stop-color="#3aa0ff"/>
+      <stop offset="1" stop-color="#2f6bff"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="26" y="26" width="460" height="460" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="2"/>
+  <g filter="url(#glow)" fill="url(#p)">
+    <rect x="164" y="146" width="64" height="240" rx="32"/>
+    <path d="M228 146h58a92 92 0 0 1 0 184h-58v-52h58a40 40 0 0 0 0-80h-58z"/>
+  </g>
+  <circle cx="404" cy="116" r="20" fill="#ffb257"/>
+  <rect x="300" y="368" width="28" height="28" rx="8" fill="#ffffff" fill-opacity="0.24"/>
+  <rect x="346" y="368" width="28" height="28" rx="8" fill="#ffffff" fill-opacity="0.14"/>
+  <rect x="392" y="368" width="28" height="28" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+</svg>
