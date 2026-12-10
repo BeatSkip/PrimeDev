@@ -14,7 +14,7 @@ import { MOBILE_NAV_ITEMS, NAV_ITEMS, SECONDARY_NAV_ITEMS } from '@/navigation';
 import { useStore } from '@/store/useStore';
 import { EmulatorDock } from '@/components/EmulatorDock';
 import { useInstallPrompt } from '@/lib/pwa';
-import { connectionLabel, connectionTone } from '@/lib/status';
+import { connectionLabel, connectionTone, linkLabel } from '@/lib/status';
 import { asset, cx } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <span className={cx('status-dot', connectionTone(connection))} />
             <span className="conn-label">
-              {connected ? (connection.mode === 'demo' ? 'Demo' : 'Connected') : connectionLabel(connection)}
+              {connected ? linkLabel(connection) : connectionLabel(connection)}
             </span>
             <Calculator size={13} className="opacity-60" />
           </Button>

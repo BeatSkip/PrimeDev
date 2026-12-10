@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Cable, Info, Sparkles, Usb } from 'lucide-react';
+import { Cable, Cpu, Info, Sparkles, Usb } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { supportsWebHid } from '@/lib/hp/transport';
+import { emulatorLinkable } from '@/lib/hp/emulator';
 import {
   Dialog,
   DialogContent,
@@ -16,13 +17,24 @@ export function ConnectDialog() {
   const setOpen = useStore((s) => s.setConnectOpen);
   const connectHid = useStore((s) => s.connectHid);
   const startDemo = useStore((s) => s.startDemo);
-  const [busy, setBusy] = useState<'hid' | 'demo' | null>(null);
+  const connectEmulator = useStore((s) => s.connectEmulator);
+  const [busy, setBusy] = useState<'hid' | 'demo' | 'emulator' | null>(null);
   const supported = supportsWebHid();
+  const emulator = emulatorLinkable();
 
   const connect = async () => {
     setBusy('hid');
     try {
       await connectHid();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const plugEmulator = async () => {
+    setBusy('emulator');
+    try {
+      await connectEmulator();
     } finally {
       setBusy(null);
     }
@@ -55,7 +67,7 @@ export function ConnectDialog() {
             <Info size={14} />
             <span>
               This browser does not expose WebHID. Use Chrome or Edge on a desktop to connect, or
-              try the demo here.
+              {emulator ? ' use the emulator or the demo here.' : ' try the demo here.'}
             </span>
           </div>
         ) : null}
@@ -70,6 +82,12 @@ export function ConnectDialog() {
             {busy === 'demo' ? 'Preparing…' : 'Demo'}
           </Button>
         </div>
+        {emulator ? (
+          <Button variant="outline" className="w-full" onClick={() => void plugEmulator()} disabled={busy !== null}>
+            <Cpu size={15} />
+            {busy === 'emulator' ? 'Starting the emulator…' : 'Connect to the emulator'}
+          </Button>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

@@ -59,8 +59,9 @@ const ROADMAP = [
   { status: 'done', title: 'Static PWA core', text: 'Installable shell, offline cache, GitHub Pages base path.' },
   { status: 'done', title: 'WebHID transport', text: 'Handshake, frame V2, zlib, screenshots, backup and app upload.' },
   { status: 'done', title: 'Studio', text: 'CodeMirror with Python and a hand-written PPL mode, draft tracking, export.' },
-  { status: 'next', title: 'Write-back for notes and variables', text: 'The protocol has no verified note/variable write path yet; files and apps are safe today.' },
-  { status: 'progress', title: 'WASM emulator', text: 'The right-side G2 dock is wired and reserved; the WASM core is in development.' },
+  { status: 'done', title: 'Write-back for notes', text: 'Notes and programs go back as plain 0xF7 files with their CRC; apps keep their original header.' },
+  { status: 'next', title: 'Write-back for variables', text: 'Lists, matrices and reals have no verified write path yet.' },
+  { status: 'done', title: 'WASM emulator', text: 'The right-side dock runs WasmPrime; connect to it over a virtual USB cable, like a calculator.' },
 ];
 
 export function HelpPage() {
@@ -197,7 +198,8 @@ export function HelpPage() {
               ))}
             </div>
             <p className="mt-3 text-[10.5px] leading-relaxed text-muted-foreground">
-              Virtual calculators, the iOS/Android app and the emulator do not expose WebHID and cannot be used from a browser.
+              Virtual calculators and the iOS/Android app do not expose WebHID and cannot be used from a browser. The
+              WasmPrime emulator in the side panel can: it connects like a G1 on USB.
             </p>
           </div>
         </Card>

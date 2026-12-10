@@ -4,4 +4,6 @@ dev-dist/
 .vite/
 *.local
 .shot*.mjs
+# Copied from WasmPrime by npm run emulator:sync
+public/emulator/
 .dbg*.mjs

@@ -528,6 +528,10 @@ body.is-resizing-emulator * {
   background: var(--ok);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 14%, transparent);
 }
+.emulator-dot.is-linked {
+  background: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
 .emulator-title {
   color: var(--text);
   font-size: 12.5px;
@@ -553,11 +557,18 @@ body.is-resizing-emulator * {
     radial-gradient(420px 300px at 50% 22%, rgb(var(--brand-rgb) / 0.05), transparent 70%),
     var(--bg);
 }
+.emulator-stage.has-frame {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
 .emulator-frame {
+  flex: 1;
   width: 100%;
   height: 100%;
   border: 0;
-  background: #000;
+  background: transparent;
+  color-scheme: normal;
 }
 .emulator-placeholder {
   display: flex;

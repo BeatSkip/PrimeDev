@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "emulator:sync": "node scripts/sync-emulator.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",

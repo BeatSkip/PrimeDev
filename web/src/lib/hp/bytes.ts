@@ -49,6 +49,25 @@ export function encodeUtf8(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
+/**
+ * Text of a program or note. The calculator stores it as UTF-16LE with a
+ * terminating NUL; files made elsewhere may be UTF-8.
+ */
+export function decodePrimeText(data: Uint8Array): string | undefined {
+  const sample = data.subarray(0, 512);
+  let oddZeros = 0;
+  for (let i = 1; i < sample.length; i += 2) if (sample[i] === 0) oddZeros++;
+  if (sample.length >= 2 && oddZeros / Math.floor(sample.length / 2) > 0.6) {
+    return decodeUtf16le(data).replace(/\0+$/, '');
+  }
+  return isProbablyText(data) ? decodeUtf8(data) : undefined;
+}
+
+/** UTF-16LE with the terminating NUL the calculator writes. */
+export function encodePrimeText(text: string): Uint8Array {
+  return encodeUtf16le(`${text}\0`);
+}
+
 /** HP files store names as little-endian UTF-16 without a BOM. */
 export function decodeUtf16le(data: Uint8Array): string {
   let out = '';

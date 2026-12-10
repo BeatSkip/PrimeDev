@@ -25,10 +25,11 @@ HP Prime **G2** is the tested target. **G1** units are recognised (rev A
 `0x0441`, rev C `0x1541`) but remain experimental; firmware older than build
 10591 is refused because its frame layout differs.
 
-The WASM emulator core is still in development. The UI now has a dedicated
-right-side G2 dock for it: the panel is in place, and a build can be mounted by
-setting `VITE_EMULATOR_URL`. The hardware transport stays isolated behind the
-`Transport` interface.
+The right-side dock runs the [WasmPrime](https://github.com/BeatSkip/WasmPrime)
+emulator. **Connect** in its header plugs it into PrimeDev over a virtual USB
+cable, so backups, screenshots, note, program and app transfers work on it as
+on a calculator. It runs G1 firmware and talks in 64-byte reports. The
+emulator has to be served from PrimeDev's origin; see `web/README.md`.
 
 Use at your own risk. Back up anything important before writing to the device.
 

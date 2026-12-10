@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { PrimeSession } from '@/lib/hp/session';
 import { DemoTransport, HidTransport } from '@/lib/hp/transport';
+import { EmulatorTransport } from '@/lib/hp/emulator';
 import type { Transport } from '@/lib/hp/protocol';
-import { CMD, extractPng } from '@/lib/hp/protocol';
+import { buildFilePayload, CMD, DATA_TYPE, extractPng } from '@/lib/hp/protocol';
+import { encodePrimeText } from '@/lib/hp/bytes';
 import { BackupCollector } from '@/lib/hp/collector';
 import { toast } from 'sonner';
 import { DEMO_SETTINGS, DEMO_VARIABLES } from '@/data/demo';
@@ -56,11 +58,15 @@ export interface StoreState {
   updateSettings: (patch: Partial<Settings>) => void;
   connectHid: () => Promise<void>;
   startDemo: () => Promise<void>;
+  /** Plug the emulator in the dock into a virtual USB cable. */
+  connectEmulator: () => Promise<void>;
   bootstrap: () => Promise<void>;
   disconnect: () => Promise<void>;
   requestBackup: () => Promise<void>;
   requestScreenshot: () => Promise<void>;
   sendApp: (appName: string) => Promise<void>;
+  /** Write a note or program to the calculator. */
+  sendText: (kind: 'note' | 'program', name: string, text: string) => Promise<boolean>;
   setDraft: (app: string, file: string, text: string) => void;
   addFile: (app: string, file: string) => void;
   deleteFile: (app: string, file: string) => void;
@@ -237,6 +243,12 @@ export const useStore = create<StoreState>()(
           await attachSession(new DemoTransport());
         },
 
+        connectEmulator: async () => {
+          set({ connectOpen: false, emulatorOpen: true });
+          set({ settings: { ...get().settings, demoAutoStart: false } });
+          await attachSession(new EmulatorTransport());
+        },
+
         bootstrap: async () => {
           if (bootstrapped) return;
           bootstrapped = true;
@@ -301,7 +313,8 @@ export const useStore = create<StoreState>()(
           }
           const merged = withDrafts(app, state.drafts, state.deleted);
           try {
-            const payload = await encodeAppUploadPayload(merged);
+            // A G1 (and the emulator, which runs a G1's firmware) ignores compressed files.
+            const payload = await encodeAppUploadPayload(merged, (session.currentTransport?.reportSize ?? 1024) > 64);
             await session.sendFilePayload(payload, `Upload ${appName}`);
             set((current) => {
               const drafts = { ...current.drafts };
@@ -321,6 +334,43 @@ export const useStore = create<StoreState>()(
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             addToast('danger', 'Upload failed', message);
+          }
+        },
+
+        sendText: async (kind, name, text) => {
+          if (!session) {
+            fail('Connect a calculator before sending.');
+            return false;
+          }
+          const type = kind === 'note' ? DATA_TYPE.NOTE : DATA_TYPE.PRGM;
+          const label = kind === 'note' ? 'Note' : 'Program';
+          try {
+            const ok = await session.sendFilePayload(buildFilePayload(type, name, encodePrimeText(text)), `Send ${name}`);
+            if (ok) {
+              addToast('success', `${label} sent to calculator`, name);
+              // The calculator now holds this text: it is no longer an edit.
+              set((current) => {
+                if (!current.snapshot) return {};
+                const snapshot = { ...current.snapshot };
+                if (kind === 'note') {
+                  const others = snapshot.notes.filter((n) => n.name !== name);
+                  snapshot.notes = [...others, { name, size: text.length * 2 + 2, text }].sort((a, b) => a.name.localeCompare(b.name));
+                } else {
+                  const others = snapshot.programs.filter((p) => p.name !== name);
+                  snapshot.programs = [...others, { name, size: text.length * 2 + 2, kind: 'ppl' as const, text }].sort((a, b) => a.name.localeCompare(b.name));
+                }
+                const noteDrafts = { ...current.noteDrafts };
+                if (kind === 'note') delete noteDrafts[name];
+                return { snapshot, noteDrafts };
+              });
+            }
+            else addToast('warning', `${label} not confirmed`, 'The calculator did not acknowledge it.');
+            log({ level: ok ? 'info' : 'warn', title: `Sent ${kind} ${name}`, detail: `${text.length} characters` });
+            return ok;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            addToast('danger', 'Send failed', message);
+            return false;
           }
         },
 

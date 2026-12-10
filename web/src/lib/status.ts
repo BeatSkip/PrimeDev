@@ -20,13 +20,13 @@ export function connectionTone(connection: ConnectionInfo): Tone {
 export function connectionLabel(connection: ConnectionInfo): string {
   switch (connection.state) {
     case 'connected':
-      return connection.mode === 'demo' ? 'Demo online' : 'Connected';
+      return connection.mode === 'demo' ? 'Demo online' : connection.mode === 'emulator' ? 'Emulator online' : 'Connected';
     case 'backup':
       return 'Syncing…';
     case 'connecting':
       return 'Connecting…';
     case 'requesting':
-      return 'Waiting for device…';
+      return connection.mode === 'emulator' ? 'Starting emulator…' : 'Waiting for device…';
     case 'error':
       return 'Offline';
     default:
@@ -34,8 +34,16 @@ export function connectionLabel(connection: ConnectionInfo): string {
   }
 }
 
+/** A short word for the link, for badges. */
+export function linkLabel(connection: ConnectionInfo): string {
+  if (connection.mode === 'demo') return 'Demo';
+  if (connection.mode === 'emulator') return 'Emulator';
+  return 'Connected';
+}
+
 export function deviceName(connection: ConnectionInfo): string {
   if (connection.info?.product) return connection.info.product;
   if (connection.mode === 'demo') return 'Demo calculator';
+  if (connection.mode === 'emulator') return 'HP Prime emulator';
   return 'No calculator';
 }

@@ -1,4 +1,4 @@
-import { buildAckFrame, splitMessage, CMD, type Transport } from './protocol';
+import { buildAckFrame, splitMessage, CMD, REPORT_SIZE, type Transport } from './protocol';
 import { u32le } from './bytes';
 import { PRIME_MODELS, PRIME_VENDOR_ID } from './types';
 import { demoPayloads } from '@/data/demo';
@@ -18,6 +18,9 @@ export class HidTransport implements Transport {
   readonly label: string;
   readonly productId: number;
   readonly productName: string;
+  /** The G1 talks in 64-byte reports, the G2 in 1024-byte ones. */
+  readonly reportSize: number;
+  readonly framePacing = 2;
   private device: HIDDevice;
   private dataHandler: ((event: HIDInputReportEvent) => void) | null = null;
   private disconnectHandler: ((event: Event) => void) | null = null;
@@ -26,6 +29,7 @@ export class HidTransport implements Transport {
     this.productId = device.productId;
     this.productName = device.productName || 'HP Prime';
     this.label = device.productName || 'HP Prime';
+    this.reportSize = hidReportSize(device);
   }
 
   static async request(): Promise<HidTransport> {
@@ -78,6 +82,20 @@ export class HidTransport implements Transport {
   }
 }
 
+/** Size of the device's output report, from its descriptor when it says. */
+function hidReportSize(device: HIDDevice): number {
+  type Item = { reportSize?: number; reportCount?: number };
+  type Collection = { outputReports?: { items?: Item[] }[] };
+  const collections = (device as unknown as { collections?: Collection[] }).collections ?? [];
+  for (const collection of collections) {
+    for (const report of collection.outputReports ?? []) {
+      const bits = (report.items ?? []).reduce((sum, item) => sum + (item.reportSize ?? 0) * (item.reportCount ?? 0), 0);
+      if (bits >= 8 * 64) return bits / 8;
+    }
+  }
+  return PRIME_MODELS.find((m) => m.productId === device.productId)?.short === 'G1' ? REPORT_SIZE.g1 : REPORT_SIZE.g2;
+}
+
 /**
  * A fully synthetic calculator that speaks the same framed protocol as the
  * hardware. It lets the static PWA be explored on browsers without WebHID.
@@ -87,6 +105,8 @@ export class DemoTransport implements Transport {
   readonly label = 'Demo calculator';
   readonly productId = 0x2441;
   readonly productName = 'HP Prime G2 (demo)';
+  readonly reportSize = REPORT_SIZE.g2;
+  readonly framePacing = 0;
 
   private onData: ((data: Uint8Array) => void) | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -226,7 +246,7 @@ export class DemoTransport implements Transport {
 
   private deliverMessage(payload: Uint8Array): void {
     if (this.closed) return;
-    for (const frame of splitMessage(this.outMessageId++, payload)) this.emit(frame);
+    for (const frame of splitMessage(this.outMessageId++, payload, this.reportSize)) this.emit(frame);
   }
 
   private async sendScreenshot(): Promise<void> {

@@ -3,10 +3,19 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { existsSync } from 'node:fs';
 
 // Set VITE_BASE to '/' for a user/organisation page or '/<repo>/' for a
 // GitHub Pages project page. CI sets it automatically from the repo name.
 const base = process.env.VITE_BASE || '/';
+
+// The emulator dock runs WasmPrime from public/emulator once
+// `npm run emulator:sync` has copied it there, unless VITE_EMULATOR_URL says
+// otherwise. It has to share PrimeDev's origin to connect over USB.
+const emulatorBundle = fileURLToPath(new URL('./public/emulator/web/index.html', import.meta.url));
+if (!process.env.VITE_EMULATOR_URL && existsSync(emulatorBundle)) {
+  process.env.VITE_EMULATOR_URL = 'emulator/web/index.html';
+}
 
 export default defineConfig({
   base,
@@ -44,8 +53,18 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,ico,webmanifest}'],
+        // The emulator (17 MB with its firmware) is cached when first used.
+        globIgnores: ['emulator/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/emulator\//],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/emulator/'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'emulator', networkTimeoutSeconds: 10 },
+          },
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

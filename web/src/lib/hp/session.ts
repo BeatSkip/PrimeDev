@@ -1,5 +1,6 @@
 import type { ConnectionState, CalcInfo, LogEntry } from './types';
 import { productForId } from './protocol';
+import { concat } from './bytes';
 import {
   CMD,
   buildAckFrame,
@@ -23,12 +24,23 @@ export interface SessionHandlers {
 
 interface PendingAck {
   messageId: number;
+  /** Bytes of the message; an ACK for less is the receiver's window. */
+  size: number;
   resolve: (ack: AckFrame | null) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
+/**
+ * Frames a receiver takes before it acknowledges what it has so far. The
+ * calculator does this every 77 frames and stops sending after about 240
+ * unacknowledged ones.
+ */
+const RECEIVE_WINDOW = 64;
+
 const INFO_TIMEOUT = 10_000;
 const ACK_TIMEOUT = 4_000;
+/** The emulator can run slower than a calculator, and stops in a hidden tab. */
+const EMULATOR_ACK_TIMEOUT = 30_000;
 const INFOS_REQUEST = new Uint8Array([0x00, CMD.INFOS, 0, 0, 0, 0, 0, 0]);
 const V2_REQUEST = new Uint8Array([0xff, 0xec, 0, 0, 0, 0, 0, 0]);
 
@@ -41,7 +53,9 @@ export class PrimeSession {
   private unsubscribe: (() => void) | null = null;
   private protocol: ProtocolVersion = 'unknown';
   private messageCounter = 1;
-  private incoming: { id: number; size: number; chunks: Uint8Array[] } | null = null;
+  private incoming: { id: number; size: number; received: number; frames: number; chunks: Uint8Array[] } | null = null;
+  /** A legacy reply longer than one report: its body so far. */
+  private legacy: { command: number; size: number; chunks: Uint8Array[]; received: number } | null = null;
   private pendingAcks: PendingAck[] = [];
   private infoTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
@@ -68,7 +82,7 @@ export class PrimeSession {
     if (this.transport) await this.disconnect();
     this.disposed = false;
     this.protocol = 'unknown';
-    this.handlers.onState('connecting', 'Opening HID device');
+    this.handlers.onState('connecting', transport.kind === 'emulator' ? 'Starting the emulator' : 'Opening HID device');
     this.transport = transport;
     this.unsubscribe = transport.subscribe(
       (data) => this.handleReport(data),
@@ -81,7 +95,11 @@ export class PrimeSession {
 
     try {
       await transport.open();
-      this.log({ level: 'info', title: 'Device opened', detail: `${transport.productName} · WebHID` });
+      this.log({
+        level: 'info',
+        title: 'Device opened',
+        detail: `${transport.productName} · ${transport.kind === 'emulator' ? 'emulated USB' : 'WebHID'}`,
+      });
       this.handlers.onState('connecting', 'Negotiating protocol');
       await this.sendRaw(INFOS_REQUEST);
       this.log({ level: 'tx', title: 'Legacy INFO request', bytes: INFOS_REQUEST });
@@ -115,6 +133,7 @@ export class PrimeSession {
     });
     this.pendingAcks = [];
     this.incoming = null;
+    this.legacy = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     const transport = this.transport;
@@ -156,13 +175,30 @@ export class PrimeSession {
   }
 
   private handleLegacy(data: Uint8Array): void {
+    // A reply longer than a report continues in the next ones, each behind a
+    // sequence byte (a G1's 64-byte reports split the 108-byte INFO).
+    if (this.legacy && data[0] !== 0x00) {
+      this.legacy.chunks.push(data.subarray(1));
+      this.legacy.received += data.length - 1;
+      if (this.legacy.received >= this.legacy.size) this.finishLegacy();
+      return;
+    }
     const command = data[1];
     if (command !== CMD.INFOS) {
       this.log({ level: 'rx', title: `Legacy response 0x${command.toString(16)}`, bytes: data });
       return;
     }
     const bodyLength = data.length >= 7 ? ((data[3] << 24) | (data[4] << 16) | (data[5] << 8) | data[6]) >>> 0 : 0;
-    const body = data.subarray(7, 7 + bodyLength);
+    const first = data.subarray(7, 7 + bodyLength);
+    this.legacy = { command, size: bodyLength, chunks: [first], received: first.length };
+    if (this.legacy.received >= bodyLength) this.finishLegacy();
+  }
+
+  private finishLegacy(): void {
+    const legacy = this.legacy;
+    this.legacy = null;
+    if (!legacy) return;
+    const body = concat(...legacy.chunks).subarray(0, legacy.size);
     const parsed = parseCalcInfo(body);
     const productId = this.transport?.productId ?? 0;
     const info: CalcInfo = {
@@ -202,7 +238,13 @@ export class PrimeSession {
   private handleContent(data: Uint8Array): void {
     const frame = parseContentFrame(data);
     if (frame.isStart) {
-      this.incoming = { id: frame.messageId, size: frame.messageSize, chunks: [frame.data] };
+      this.incoming = {
+        id: frame.messageId,
+        size: frame.messageSize,
+        received: frame.data.length,
+        frames: 1,
+        chunks: [frame.data],
+      };
       this.log({
         level: 'rx',
         title: `RX message ${frame.messageId}`,
@@ -215,12 +257,20 @@ export class PrimeSession {
         return;
       }
       this.incoming.chunks.push(frame.data);
+      this.incoming.received += frame.data.length;
+      this.incoming.frames += 1;
       this.log({ level: 'rx', title: `RX frame #${frame.sequence}`, detail: `${frame.data.length} bytes`, bytes: data });
     }
 
     if (!this.incoming) return;
 
-    const received = this.incoming.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const { received, frames } = this.incoming;
+    if (received < this.incoming.size && frames % RECEIVE_WINDOW === 0) {
+      // Let the sender go on.
+      const ack = buildAckFrame(true, frame.sequence, this.incoming.id, received);
+      void this.sendRaw(ack);
+      this.log({ level: 'tx', title: `ACK ${received} bytes of message ${this.incoming.id}`, bytes: ack });
+    }
     if (received >= this.incoming.size) {
       const total = this.incoming.size;
       const payload = new Uint8Array(total);
@@ -254,6 +304,12 @@ export class PrimeSession {
     });
     const index = this.pendingAcks.findIndex((p) => p.messageId === ack.messageId);
     const pending = this.pendingAcks[index === -1 ? 0 : index];
+    if (pending && ack.isAck && index !== -1 && ack.blockPosition < pending.size) {
+      // Part of the message arrived; wait on for the rest.
+      clearTimeout(pending.timer);
+      pending.timer = this.ackTimer(pending);
+      return;
+    }
     if (pending) {
       this.pendingAcks.splice(this.pendingAcks.indexOf(pending), 1);
       clearTimeout(pending.timer);
@@ -267,8 +323,9 @@ export class PrimeSession {
     if (this.protocol !== 'v2') throw new Error('Protocol V2 is not negotiated');
 
     const messageId = this.messageCounter++ & 0xffffffff;
-    const frames = splitMessage(messageId, payload);
-    const ackPromise = this.waitForAck(messageId);
+    const { reportSize, framePacing } = this.transport;
+    const frames = splitMessage(messageId, payload, reportSize);
+    const ackPromise = this.waitForAck(messageId, payload.length);
     const command = payload[0];
     this.log({
       level: 'tx',
@@ -280,7 +337,7 @@ export class PrimeSession {
     for (const frame of frames) {
       await this.sendRaw(frame);
       // Small pacing delay; the Prime's HID stack is not particularly fast.
-      await new Promise((resolve) => setTimeout(resolve, 2));
+      if (framePacing > 0) await new Promise((resolve) => setTimeout(resolve, framePacing));
     }
 
     const ack = await ackPromise;
@@ -295,15 +352,20 @@ export class PrimeSession {
     return true;
   }
 
-  private waitForAck(messageId: number): Promise<AckFrame | null> {
+  private waitForAck(messageId: number, size: number): Promise<AckFrame | null> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        const index = this.pendingAcks.findIndex((p) => p.timer === timer);
-        if (index >= 0) this.pendingAcks.splice(index, 1);
-        resolve(null);
-      }, ACK_TIMEOUT);
-      this.pendingAcks.push({ messageId, resolve, timer });
+      const pending: PendingAck = { messageId, size, resolve, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+      pending.timer = this.ackTimer(pending);
+      this.pendingAcks.push(pending);
     });
+  }
+
+  private ackTimer(pending: PendingAck): ReturnType<typeof setTimeout> {
+    return setTimeout(() => {
+      const index = this.pendingAcks.indexOf(pending);
+      if (index >= 0) this.pendingAcks.splice(index, 1);
+      pending.resolve(null);
+    }, this.transport?.kind === 'emulator' ? EMULATOR_ACK_TIMEOUT : ACK_TIMEOUT);
   }
 
   async requestBackup(): Promise<void> {
@@ -311,7 +373,9 @@ export class PrimeSession {
   }
 
   async requestScreenshot(): Promise<void> {
-    await this.sendPayload(new Uint8Array([CMD.SCREEN, 0x08]), 'Request screenshot');
+    // Format 8 takes the emulator ten times as long to encode as format 11.
+    const format = this.transport?.kind === 'emulator' ? 0x0b : 0x08;
+    await this.sendPayload(new Uint8Array([CMD.SCREEN, format]), 'Request screenshot');
   }
 
   async sendFilePayload(payload: Uint8Array, label = 'Upload file'): Promise<boolean> {

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { useInstallPrompt } from '@/lib/pwa';
 import { supportsWebHid } from '@/lib/hp/transport';
+import { emulatorLinkable } from '@/lib/hp/emulator';
 import { connectionLabel, deviceName } from '@/lib/status';
 import { dirtyFileCount, hasDrafts } from '@/lib/workspace';
 import { exportBackup } from '@/lib/exporters';
@@ -211,12 +212,12 @@ export function SettingsPage() {
               <div className="setting-desc">
                 {connection.info
                   ? `${connection.info.version} · build ${connection.info.build} · serial ${connection.info.serial}`
-                  : 'WebHID exposes the calculator directly to this tab. No drivers, no bridge.'}
+                  : 'WebHID exposes the calculator directly to this tab. No drivers, no bridge. The emulator plugs in the same way.'}
               </div>
             </div>
             <div className="setting-control">
               <Badge variant={connected ? (connection.mode === 'demo' ? 'warning' : 'success') : 'outline'} className="font-mono text-[9.5px] uppercase">
-                {connected ? (connection.mode === 'demo' ? 'demo link' : 'hid live') : 'offline'}
+                {connected ? (connection.mode === 'demo' ? 'demo link' : connection.mode === 'emulator' ? 'emulator usb' : 'hid live') : 'offline'}
               </Badge>
               {connected ? (
                 <>
@@ -227,7 +228,7 @@ export function SettingsPage() {
                 </>
               ) : (
                 <>
-                  <Button size="sm" onClick={() => setConnectOpen(true)} disabled={!supportsWebHid()}>
+                  <Button size="sm" onClick={() => setConnectOpen(true)} disabled={!supportsWebHid() && !emulatorLinkable()}>
                     <Usb size={12} /> Connect
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => void startDemo()}>
@@ -323,7 +324,7 @@ export function SettingsPage() {
           <div className="about-grid">
             <dl className="about-item"><dt>Version</dt><dd>2.0.0 · PWA</dd></dl>
             <dl className="about-item"><dt>Stack</dt><dd>React 19 · Vite 6 · Tailwind 4</dd></dl>
-            <dl className="about-item"><dt>Transport</dt><dd>WebHID · protocol frame V2</dd></dl>
+            <dl className="about-item"><dt>Transport</dt><dd>WebHID or emulated USB · protocol frame V2</dd></dl>
             <dl className="about-item">
               <dt>Source</dt>
               <dd><a className="link-accent" href="https://github.com/BeatSkip/PrimeDev" target="_blank" rel="noreferrer">github.com/BeatSkip/PrimeDev</a></dd>

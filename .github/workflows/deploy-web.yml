@@ -55,6 +55,8 @@ jobs:
       - name: Build PWA
         env:
           VITE_BASE: ${{ steps.base.outputs.value }}
+          # The emulator's own Pages site, which shares this site's origin.
+          VITE_EMULATOR_URL: ${{ vars.VITE_EMULATOR_URL || format('https://{0}.github.io/WasmPrime/web/index.html', github.repository_owner) }}
         run: npm run build
 
       - name: Configure Pages

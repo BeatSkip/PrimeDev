@@ -20,6 +20,17 @@ export interface PrimeApp {
   note: string;
   files: AppFile[];
   size: number;
+  /**
+   * The app directory's own bytes as the calculator sent them, so an upload
+   * keeps the header (app settings) the editor does not model.
+   */
+  raw?: AppDirRaw;
+}
+
+export interface AppDirRaw {
+  header: Uint8Array;
+  note: Uint8Array;
+  splitter: Uint8Array;
 }
 
 export interface PrimeProgram {
@@ -61,7 +72,7 @@ export interface RawFileInfo {
 }
 
 export interface BackupSnapshot {
-  source: 'hid' | 'demo';
+  source: ConnectionMode;
   receivedAt: number;
   apps: PrimeApp[];
   programs: PrimeProgram[];
@@ -105,7 +116,7 @@ export interface LogEntry {
 }
 
 export type ConnectionState = 'disconnected' | 'requesting' | 'connecting' | 'connected' | 'backup' | 'error';
-export type ConnectionMode = 'hid' | 'demo';
+export type ConnectionMode = 'hid' | 'demo' | 'emulator';
 
 export interface Toasts {
   id: number;

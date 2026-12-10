@@ -1,9 +1,10 @@
-import { decodeUtf8, isProbablyText } from './bytes';
+import { decodePrimeText, decodeUtf8 } from './bytes';
 import { parseAppDir } from './appdir';
 import { CMD, DATA_TYPE, parseFilePayload, type FilePayload } from './protocol';
 import {
   DATA_TYPE_LABELS,
   type BackupSnapshot,
+  type ConnectionMode,
   type PrimeApp,
   type PrimeNote,
   type PrimeProgram,
@@ -18,13 +19,13 @@ export class BackupCollector {
   private files: RawFileInfo[] = [];
   private totalBytes = 0;
   private queue: Promise<void> = Promise.resolve();
-  private source: 'hid' | 'demo';
+  private source: ConnectionMode;
 
   onProgress: (stats: { files: number; apps: number; bytes: number }) => void = () => {};
   onComplete: (snapshot: BackupSnapshot) => void = () => {};
   onChat: (text: string) => void = () => {};
 
-  constructor(source: 'hid' | 'demo') {
+  constructor(source: ConnectionMode) {
     this.source = source;
   }
 
@@ -92,7 +93,7 @@ export class BackupCollector {
         break;
       }
       case DATA_TYPE.PRGM: {
-        const text = isProbablyText(file.content) ? decodeUtf8(file.content) : undefined;
+        const text = decodePrimeText(file.content);
         this.programs = this.programs.filter((p) => p.name !== file.name);
         this.programs.push({
           name: file.name,
@@ -105,7 +106,7 @@ export class BackupCollector {
       case DATA_TYPE.NOTE:
       case DATA_TYPE.APPNOTE: {
         this.notes = this.notes.filter((n) => n.name !== file.name);
-        this.notes.push({ name: file.name, size: file.content.length, text: decodeUtf8(file.content) });
+        this.notes.push({ name: file.name, size: file.content.length, text: decodePrimeText(file.content) ?? '' });
         break;
       }
       default:

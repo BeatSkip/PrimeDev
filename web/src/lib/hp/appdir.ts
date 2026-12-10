@@ -8,8 +8,8 @@ import {
   isProbablyText,
   u32be,
 } from './bytes';
-import { buildCompressedFilePayload, DATA_TYPE } from './protocol';
-import type { AppFile, FileKind, PrimeApp } from './types';
+import { buildCompressedFilePayload, buildFilePayload, DATA_TYPE } from './protocol';
+import type { AppDirRaw, AppFile, FileKind, PrimeApp } from './types';
 import { BASE_APPS } from './types';
 
 export function fileKindForName(name: string): FileKind {
@@ -55,6 +55,9 @@ export function parseAppDir(name: string, content: Uint8Array): PrimeApp {
   let baseApp = 0;
   let note = '';
   const files: AppFile[] = [];
+  let header: Uint8Array | null = null;
+  let noteBytes = new Uint8Array(0);
+  let splitter = new Uint8Array(0);
 
   const takeU32 = (): number => {
     if (offset + 4 > content.length) return 0;
@@ -66,19 +69,21 @@ export function parseAppDir(name: string, content: Uint8Array): PrimeApp {
   try {
     const headerLength = takeU32();
     if (headerLength > 0 && offset + headerLength <= content.length) {
-      const header = content.subarray(offset, offset + headerLength);
+      header = content.slice(offset, offset + headerLength);
       baseApp = header.length > 20 ? header[20] : 0;
       offset += headerLength;
     }
 
     const noteLength = takeU32();
-    if (noteLength > 1 && offset + noteLength <= content.length) {
-      note = decodeUtf16le(content.subarray(offset, offset + noteLength));
+    if (noteLength > 0 && offset + noteLength <= content.length) {
+      noteBytes = content.slice(offset, offset + noteLength);
+      if (noteLength > 1) note = decodeUtf16le(noteBytes);
       offset += noteLength;
     }
 
     const splitterLength = takeU32();
     if (splitterLength > 0 && offset + splitterLength <= content.length) {
+      splitter = content.slice(offset, offset + splitterLength);
       offset += splitterLength;
     }
 
@@ -123,6 +128,7 @@ export function parseAppDir(name: string, content: Uint8Array): PrimeApp {
     note: note.replace(/\0/g, '').trim(),
     files,
     size: content.length,
+    raw: header ? { header, note: noteBytes, splitter } : undefined,
   };
 }
 
@@ -133,20 +139,26 @@ export function encodeAppDir(app: {
   isSystem: boolean;
   note: string;
   files: Array<{ name: string; text?: string; bytes?: Uint8Array }>;
+  raw?: AppDirRaw;
 }): Uint8Array {
-  const header = new Uint8Array(64);
-  header[20] = app.baseApp;
-  header[0] = 0x7c;
-  header[1] = 0x61;
-
-  const noteBytes = encodeUtf16le(app.note);
+  let header = app.raw?.header;
+  if (!header) {
+    header = new Uint8Array(64);
+    header[20] = app.baseApp;
+    header[0] = 0x7c;
+    header[1] = 0x61;
+  }
+  // Keep the calculator's note bytes unless the note itself changed.
+  const original = app.raw ? decodeUtf16le(app.raw.note).replace(/\0/g, '').trim() : null;
+  const noteBytes = app.raw && original === app.note ? app.raw.note : encodeUtf16le(app.note);
+  const splitter = app.raw?.splitter ?? new Uint8Array([0x00, 0x00]);
   const parts: Uint8Array[] = [
     be32(header.length),
     header,
     be32(noteBytes.length),
     noteBytes,
-    be32(2),
-    new Uint8Array([0x00, 0x00]),
+    be32(splitter.length),
+    splitter,
   ];
 
   for (const file of app.files) {
@@ -164,14 +176,20 @@ export function fileHeaderName(app: PrimeApp): string {
   return app.isSystem ? `&${app.name}` : app.name;
 }
 
-/** File payload for uploading an app (F7 03 …), zlib-compressing the body. */
-export async function encodeAppUploadPayload(app: PrimeApp): Promise<Uint8Array> {
+/**
+ * File payload for uploading an app. A G2 takes it zlib-compressed (F7 03);
+ * a G1 accepts only the plain form (F7 01).
+ */
+export async function encodeAppUploadPayload(app: PrimeApp, compress = true): Promise<Uint8Array> {
   const content = encodeAppDir({
     name: app.name,
     baseApp: app.baseApp,
     isSystem: app.isSystem,
     note: app.note,
     files: app.files.map((f) => ({ name: f.name, text: f.text, bytes: f.text === undefined ? f.bytes : undefined })),
+    raw: app.raw,
   });
-  return buildCompressedFilePayload(DATA_TYPE.APP, fileHeaderName(app), content);
+  return compress
+    ? buildCompressedFilePayload(DATA_TYPE.APP, fileHeaderName(app), content)
+    : buildFilePayload(DATA_TYPE.APP, fileHeaderName(app), content);
 }

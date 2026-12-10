@@ -127,7 +127,7 @@ export function VariablesPage() {
 
           <div className="vars-captured">
             <Calculator size={13} />
-            {snapshot.source === 'demo' ? 'Demo data' : 'Live backup'} · {new Date(snapshot.receivedAt).toLocaleString()}
+            {snapshot.source === 'demo' ? 'Demo data' : snapshot.source === 'emulator' ? 'Emulator backup' : 'Live backup'} · {new Date(snapshot.receivedAt).toLocaleString()}
           </div>
         </>
       )}

@@ -45,7 +45,10 @@ src/features/ide/ CodeMirror editor with Python and a hand-written PPL mode
 
 The UI never touches the HID device directly: `PrimeSession` owns the link,
 `BackupCollector` turns payloads into a `BackupSnapshot`, and the store exposes
-actions. That boundary is also where a WASM emulator core can plug in.
+actions. A transport is a WebHID device (`HidTransport`), the demo
+(`DemoTransport`) or the emulator in the dock (`EmulatorTransport` in
+`src/lib/hp/emulator.ts`); each says its report size (1024 bytes on a G2, 64 on
+a G1 and the emulator).
 
 ## Demo mode
 
@@ -57,23 +60,32 @@ works without hardware.
 
 ## Emulator dock
 
-The monitor icon in the top bar opens a right-side HP Prime G2 panel. It is
+The monitor icon in the top bar opens a right-side HP Prime panel. It is
 resizable on desktop and tablet, persists its width in `localStorage`, and
 leaves the page interactive while open. On phones it becomes a full-height
 slide-over from the right. `G` then `E` toggles it.
 
-Until the WASM core is ready the dock shows a placeholder. To mount a build,
-point `VITE_EMULATOR_URL` at an HTML entry point:
+The panel runs [WasmPrime](https://github.com/BeatSkip/WasmPrime) in an iframe
+(`index.html?embed&theme=dark|light`), started the first time the panel opens
+and kept running while it is closed. **Connect** in the panel header (or
+*Connect to the emulator* in the connect dialog) plugs a virtual USB cable in:
+the frame hands PrimeDev a `MessagePort` that carries 64-byte HID reports both
+ways, and the session speaks the same protocol to it as to a calculator. The
+frame only does this for a page of its own origin.
+
+For local development, build WasmPrime (`bash tools/build-web.sh` there), then:
 
 ```bash
-VITE_EMULATOR_URL=emulator/index.html npm run build
+npm run emulator:sync   # copies ../../WasmPrime into public/emulator (WASMPRIME_DIR to override)
+npm run dev
 ```
 
-Place the bundle in `web/public/emulator/` and keep the URL relative to the app
-base (or use an absolute URL). See `.env.example`. The build
-runs in an iframe, so it owns its canvas, input handling and worker/SharedArrayBuffer
-setup. The host only provides the panel, close lifecycle and sizing.
-`src/components/EmulatorDock.tsx` is the integration point.
+With `public/emulator` present the dock uses `emulator/web/index.html`;
+`VITE_EMULATOR_URL` overrides it (see `.env.example`). The deploy workflow points
+it at `https://<owner>.github.io/WasmPrime/web/index.html`, which shares the
+origin of `https://<owner>.github.io/PrimeDev/`. The emulator is not precached
+by the service worker (it is 17 MB); it is cached the first time it loads.
+Without a URL the dock shows a placeholder.
 
 ## Persistence
 

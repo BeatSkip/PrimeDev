@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileText, RotateCcw, Search, StickyNote } from 'lucide-react';
+import { Download, FileText, RotateCcw, Search, Send, StickyNote } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHead } from '@/components/PageHead';
@@ -16,6 +16,9 @@ export function NotesPage() {
   const noteDrafts = useStore((s) => s.noteDrafts);
   const setNoteDraft = useStore((s) => s.setNoteDraft);
   const addToast = useStore((s) => s.addToast);
+  const sendText = useStore((s) => s.sendText);
+  const connected = useStore((s) => s.connection.state === 'connected');
+  const [sending, setSending] = useState(false);
   const notes = snapshot?.notes ?? [];
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -46,14 +49,27 @@ export function NotesPage() {
     addToast('success', 'Note exported', selected.name);
   };
 
+  const send = async () => {
+    if (!selected) return;
+    setSending(true);
+    try {
+      await sendText('note', selected.name, value);
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <div className="page page-wide">
       <PageHead
         eyebrow="Calculator notes"
         title="Notes"
-        description="Notes from the last backup. Local edits are not written back yet."
+        description="Notes from the last backup. Edit one, then send it back to the calculator."
         actions={
           <>
+            <Button onClick={() => void send()} disabled={!selected || !connected || sending}>
+              <Send size={14} /> {sending ? 'Sending…' : 'Send to calculator'}
+            </Button>
             <Button variant="outline" onClick={download} disabled={!selected}>
               <Download size={14} /> Export note
             </Button>

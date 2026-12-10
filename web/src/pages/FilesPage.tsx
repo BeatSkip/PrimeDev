@@ -165,7 +165,7 @@ export function FilesPage() {
                 </Table>
               </div>
               <p className="mt-2.5 text-[10.5px] text-muted-foreground">
-                Backup received {formatDateTime(snapshot.receivedAt)} · {snapshot.source === 'demo' ? 'synthetic transport' : 'WebHID transport'}
+                Backup received {formatDateTime(snapshot.receivedAt)} · {snapshot.source === 'demo' ? 'synthetic transport' : snapshot.source === 'emulator' ? 'emulator USB' : 'WebHID transport'}
               </p>
             </TabsContent>
 

@@ -50,10 +50,14 @@ export type ReportType = 'legacy' | 'content' | 'ack' | 'out-of-band' | 'error';
 export type LogSink = (entry: Omit<LogEntry, 'id' | 'at'>) => void;
 
 export interface Transport {
-  readonly kind: 'hid' | 'demo';
+  readonly kind: 'hid' | 'demo' | 'emulator';
   readonly label: string;
   readonly productId: number;
   readonly productName: string;
+  /** Bytes in one HID report: 1024 on a G2, 64 on a G1 and in the emulator. */
+  readonly reportSize: number;
+  /** Pause between the frames of a message, in ms. */
+  readonly framePacing: number;
   open(): Promise<void>;
   close(): Promise<void>;
   send(data: Uint8Array): Promise<void>;
@@ -72,13 +76,25 @@ export function identifyReport(data: Uint8Array, protocol: ProtocolVersion): Rep
   return 'error';
 }
 
-/** Split a payload into the 1024-byte V2 content frames. */
-export function splitMessage(messageId: number, payload: Uint8Array): Uint8Array[] {
+/** Report sizes of the two generations. */
+export const REPORT_SIZE = { g2: 1024, g1: 64 } as const;
+
+/**
+ * Sequence number of the frame after `sequence`. 1 marks the start of a
+ * message, 0 and 254/255 other report types, so the numbers run 2…253 and wrap
+ * back to 2 (measured on the firmware, see the emulator's usb tests).
+ */
+export function nextSequence(sequence: number): number {
+  return sequence >= 253 ? 2 : sequence + 1;
+}
+
+/** Split a payload into V2 content frames of one report each. */
+export function splitMessage(messageId: number, payload: Uint8Array, reportSize: number = REPORT_SIZE.g2): Uint8Array[] {
   const frames: Uint8Array[] = [];
   let sequence = 2;
   let offset = 0;
 
-  const firstLength = Math.min(payload.length, 1015);
+  const firstLength = Math.min(payload.length, reportSize - 9);
   const first = new Uint8Array(9 + firstLength);
   first[0] = 1;
   first.set(le32(messageId), 1);
@@ -88,9 +104,10 @@ export function splitMessage(messageId: number, payload: Uint8Array): Uint8Array
   offset += firstLength;
 
   while (offset < payload.length) {
-    const take = Math.min(payload.length - offset, 1023);
+    const take = Math.min(payload.length - offset, reportSize - 1);
     const frame = new Uint8Array(1 + take);
-    frame[0] = sequence++;
+    frame[0] = sequence;
+    sequence = nextSequence(sequence);
     frame.set(payload.subarray(offset, offset + take), 1);
     frames.push(frame);
     offset += take;
@@ -190,23 +207,28 @@ export async function parseFilePayload(payload: Uint8Array): Promise<FilePayload
   return { type, name, content, size, compressed };
 }
 
-export function buildFilePayload(
-  type: number,
-  name: string,
-  content: Uint8Array,
-  compress?: boolean,
-): Uint8Array {
+/**
+ * Fill in the CRC of a FILE message: CRC-16/CCITT over its first `size` bytes
+ * (the big-endian length at offset 2) with the CRC field at offset 8 zeroed.
+ * The firmware checks it and drops a file that does not match.
+ */
+function sealFileMessage(message: Uint8Array, crcAt: number): Uint8Array {
+  message[crcAt] = 0;
+  message[crcAt + 1] = 0;
+  const crc = crc16(message, Math.min(u32be(message, 2), message.length));
+  message[crcAt] = crc & 0xff;
+  message[crcAt + 1] = crc >> 8;
+  return message;
+}
+
+/**
+ * An uncompressed FILE message (F7 01), as the calculator sends them itself:
+ * [F7 01][size BE4][type][name length][CRC LE2][UTF-16 name][content].
+ */
+export function buildFilePayload(type: number, name: string, content: Uint8Array): Uint8Array {
   const nameBytes = encodeUtf16le(name);
-  const body = concat(
-    new Uint8Array([type, nameBytes.length & 0xff]),
-    new Uint8Array([crc16(content) & 0xff, (crc16(content) >> 8) & 0xff]),
-    nameBytes,
-    content,
-  );
-  if (compress) {
-    // Encoded by the caller, who can await the async compression helper.
-  }
-  return concat(new Uint8Array([CMD.FILE, 0x03]), be32(body.length), body);
+  const body = concat(new Uint8Array([type, nameBytes.length & 0xff, 0, 0]), nameBytes, content);
+  return sealFileMessage(concat(new Uint8Array([CMD.FILE, 0x01]), be32(body.length), body), 8);
 }
 
 export async function buildCompressedFilePayload(
@@ -223,12 +245,8 @@ export async function buildCompressedFilePayload(
   );
   const compressed = await deflate(body);
   const length = compressed.length + 4;
-  return concat(
-    new Uint8Array([CMD.FILE, 0x03]),
-    be32(length),
-    new Uint8Array([crc16(compressed) & 0xff, (crc16(compressed) >> 8) & 0xff, 0x00, 0x00]),
-    compressed,
-  );
+  const message = concat(new Uint8Array([CMD.FILE, 0x03]), be32(length), new Uint8Array(4), compressed);
+  return sealFileMessage(message, 6);
 }
 
 /** Base64 payload PNG extraction from a 0xFC SCREEN message. */
